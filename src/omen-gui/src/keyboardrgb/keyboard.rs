@@ -29,11 +29,98 @@ fn sync_parsed_rgb(keys: &[KeyGeom], key_colors: &HashMap<String, String>, parse
 
 pub type AnimCallback = Rc<dyn Fn(&str, f64)>;
 
+/// Physical key layout of a board's top row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TopRow {
+    /// Generic 104-key frame: half-unit gaps split the function cluster.
+    Standard,
+    /// OMEN MAX 16 (8D88): no gaps, Del is 2 units wide, and a dedicated
+    /// Settings key sits between Calculator and Power.
+    WithSettingsKey,
+}
+
+impl TopRow {
+    fn for_board(board_id: &str) -> Self {
+        if board_has_settings_key(board_id) {
+            Self::WithSettingsKey
+        } else {
+            Self::Standard
+        }
+    }
+
+    fn keys(self) -> Vec<(&'static str, f64)> {
+        match self {
+            Self::Standard => vec![
+                ("Esc", 1.0),
+                ("", 0.5),
+                ("F1", 1.0),
+                ("F2", 1.0),
+                ("F3", 1.0),
+                ("F4", 1.0),
+                ("", 0.5),
+                ("F5", 1.0),
+                ("F6", 1.0),
+                ("F7", 1.0),
+                ("F8", 1.0),
+                ("", 0.5),
+                ("F9", 1.0),
+                ("F10", 1.0),
+                ("F11", 1.0),
+                ("F12", 1.0),
+                ("", 0.5),
+                ("Del", 1.0),
+                ("Omen", 1.0),
+                ("Calc", 1.0),
+                ("Power", 1.0),
+            ],
+            // Columns line up with the number/numpad rows: Del ends at
+            // Backspace/Enter, then Omen over Num, Calc over /, Settings over
+            // *, Power over -.
+            Self::WithSettingsKey => vec![
+                ("Esc", 1.0),
+                ("F1", 1.0),
+                ("F2", 1.0),
+                ("F3", 1.0),
+                ("F4", 1.0),
+                ("F5", 1.0),
+                ("F6", 1.0),
+                ("F7", 1.0),
+                ("F8", 1.0),
+                ("F9", 1.0),
+                ("F10", 1.0),
+                ("F11", 1.0),
+                ("F12", 1.0),
+                ("Del", 2.0),
+                ("Omen", 1.0),
+                ("Calc", 1.0),
+                ("Settings", 1.0),
+                ("Power", 1.0),
+            ],
+        }
+    }
+
+    /// Printed label of a physical key, when it differs from the logical
+    /// name the rest of the code uses.
+    fn label(self, name: &str) -> Option<&'static str> {
+        match (self, name) {
+            // The key at this position is Copilot on 8D88.
+            (Self::WithSettingsKey, "Menu") => Some("Copilot"),
+            _ => None,
+        }
+    }
+}
+
+/// Colour slot of the extra Settings key: slot 18 of the 120-lamp frame maps
+/// to GUI slot 98 in the daemon (`LAMP_SLOT_OVERRIDES_OMEN_MAX`), and slots
+/// 98..103 are never drawn by the standard frame, so 98 is free here.
+const SETTINGS_KEY_SLOT: usize = 98;
+
 pub fn build_interactive_keyboard(
     detected_mode: KeyboardMode,
     zone_colors: Rc<RefCell<Vec<String>>>,
     per_key_colors: Rc<RefCell<Vec<String>>>,
     state_json_opt: &Option<serde_json::Value>,
+    board_id: &str,
 ) -> (gtk::Box, AnimCallback, gtk::Box) {
     // Restore saved 104-key frame from daemon so undrawn placeholder slots (98..103)
     // do not stay #0099ED blue on restart (#355).
@@ -292,30 +379,12 @@ pub fn build_interactive_keyboard(
     kb_card.append(&top_bar);
 
     // 3. Canvas
+    // The top row differs between boards: OMEN MAX 16 (8D88) has no half-unit
+    // gaps, a 2-unit Del and an extra Settings key. The daemon already maps
+    // that lamp to slot 98; drawing it is what makes it clickable.
+    let top_row = TopRow::for_board(board_id);
     let layout_def = vec![
-        vec![
-            ("Esc", 1.0),
-            ("", 0.5),
-            ("F1", 1.0),
-            ("F2", 1.0),
-            ("F3", 1.0),
-            ("F4", 1.0),
-            ("", 0.5),
-            ("F5", 1.0),
-            ("F6", 1.0),
-            ("F7", 1.0),
-            ("F8", 1.0),
-            ("", 0.5),
-            ("F9", 1.0),
-            ("F10", 1.0),
-            ("F11", 1.0),
-            ("F12", 1.0),
-            ("", 0.5),
-            ("Del", 1.0),
-            ("Omen", 1.0),
-            ("Calc", 1.0),
-            ("Power", 1.0),
-        ],
+        top_row.keys(),
         vec![
             ("~", 1.0),
             ("1", 1.0),
@@ -429,7 +498,9 @@ pub fn build_interactive_keyboard(
         for (name, size_mult) in row_keys {
             let width = unit_size * *size_mult;
             if !name.is_empty() {
-                let display_name = if *name == "Enter_num" {
+                let display_name = if let Some(label) = top_row.label(name) {
+                    label
+                } else if *name == "Enter_num" {
                     "Ent"
                 } else if let Some(stripped) = name.strip_suffix("_R") {
                     stripped
@@ -454,13 +525,21 @@ pub fn build_interactive_keyboard(
                 };
                 key_colors.borrow_mut().insert(name.to_string(), def_color);
 
+                // The Settings key has no entry in the 104-key colour frame;
+                // it gets its own slot so per-key edits and presets round-trip.
+                let key_id = if *name == "Settings" {
+                    SETTINGS_KEY_SLOT
+                } else {
+                    global_idx
+                };
+
                 let k_height = if *name == "+_num" || *name == "Enter_num" {
                     height * 2.0 + margin
                 } else {
                     height
                 };
                 keys.push(KeyGeom {
-                    id: global_idx,
+                    id: key_id,
                     name: name.to_string(),
                     display: display_name.to_string(),
                     zone: get_zone_for_key(name),
@@ -1818,4 +1897,74 @@ pub fn build_interactive_keyboard(
         apply_anim,
         gtk::Box::new(gtk::Orientation::Horizontal, 0),
     )
+}
+
+#[cfg(test)]
+mod top_row_tests {
+    use super::*;
+
+    fn names(row: TopRow) -> Vec<&'static str> {
+        row.keys().into_iter().map(|(n, _)| n).collect()
+    }
+
+    fn total_units(row: TopRow) -> f64 {
+        row.keys().iter().map(|(_, w)| w).sum()
+    }
+
+    #[test]
+    fn the_standard_row_is_unchanged() {
+        let keys = TopRow::Standard.keys();
+        assert_eq!(keys.len(), 21, "104-key frame keeps its 21 top-row entries");
+        assert_eq!(keys[1], ("", 0.5));
+        assert_eq!(keys[17], ("Del", 1.0));
+        assert_eq!(
+            names(TopRow::Standard),
+            vec![
+                "Esc", "", "F1", "F2", "F3", "F4", "", "F5", "F6", "F7", "F8", "", "F9", "F10",
+                "F11", "F12", "", "Del", "Omen", "Calc", "Power"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_settings_row_has_no_gaps_and_a_double_del() {
+        let row = TopRow::WithSettingsKey;
+        assert_eq!(row.keys().len(), 18);
+        assert!(!names(row).contains(&""), "no half-unit spacers");
+        assert!(row.keys().contains(&("Del", 2.0)));
+        assert!(row.keys().contains(&("Settings", 1.0)));
+    }
+
+    #[test]
+    fn both_rows_span_the_same_width() {
+        // A wider top row would push the number row and the numpad out of line.
+        assert_eq!(
+            total_units(TopRow::Standard),
+            total_units(TopRow::WithSettingsKey)
+        );
+    }
+
+    #[test]
+    fn settings_sit_between_calculator_and_power() {
+        let keys = names(TopRow::WithSettingsKey);
+        let calc = keys.iter().position(|n| *n == "Calc").unwrap();
+        assert_eq!(keys[calc + 1], "Settings");
+        assert_eq!(keys[calc + 2], "Power");
+    }
+
+    #[test]
+    fn only_the_settings_board_relabels_menu() {
+        assert_eq!(TopRow::Standard.label("Menu"), None);
+        assert_eq!(TopRow::WithSettingsKey.label("Menu"), Some("Copilot"));
+        assert_eq!(TopRow::Standard.label("Settings"), None);
+    }
+
+    #[test]
+    fn board_lookup_follows_the_database() {
+        assert_eq!(TopRow::for_board("8D88"), TopRow::WithSettingsKey);
+        assert_eq!(TopRow::for_board(" 8d88 "), TopRow::WithSettingsKey);
+        for other in ["8D41", "8A17", "8EDF", "unknown"] {
+            assert_eq!(TopRow::for_board(other), TopRow::Standard, "{other}");
+        }
+    }
 }

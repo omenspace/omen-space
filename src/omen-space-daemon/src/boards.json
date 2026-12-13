@@ -2728,6 +2728,7 @@
             "has_keyboard_backlight": true,
             "has_four_zone_rgb": false,
             "has_per_key_rgb": true,
+  "has_settings_key": true,
             "has_light_bar": true,
             "supports_undervolt": true,
             "supports_tcc_offset": true,

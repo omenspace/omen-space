@@ -49,6 +49,14 @@ pub struct ModelCapabilities {
     /// probing/writing WMI 0x20009 (hp-omen-extra) shuts down the EC rail (#394).
     #[serde(default)]
     pub disable_wmi_rgb: bool,
+    /// The top row of this board carries one more key than the generic 104-key
+    /// frame draws: on OMEN MAX 16 (8D88) there is a dedicated Settings key
+    /// between Calculator and Power, and the function cluster has no half-unit
+    /// gaps, so Del is a 2-unit key. The daemon already maps that lamp to GUI
+    /// slot 98 (`LAMP_SLOT_OVERRIDES_OMEN_MAX`); this flag lets the canvas draw
+    /// it, instead of leaving slot 98 invisible and unclickable.
+    #[serde(default)]
+    pub has_settings_key: bool,
 
     // Power / Undervolt
     pub supports_undervolt: bool,
@@ -112,6 +120,7 @@ impl Default for ModelCapabilities {
             has_light_bar: false,
             rgb_zone_count: None,
             disable_wmi_rgb: false,
+            has_settings_key: false,
 
             supports_undervolt: true,
             supports_tcc_offset: true,
