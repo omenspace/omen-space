@@ -929,7 +929,7 @@ impl PlatformService {
         let mut lines = vec![
             "# Omen Space Hardware Report".to_string(),
             String::new(),
-            "Paste this into a new GitHub issue at https://github.com/yunusemreyl/omen-space/issues".to_string(),
+            "Paste this into a new GitHub issue at https://github.com/omenspace/omen-space/issues".to_string(),
             String::new(),
             "## System".to_string(),
         ];

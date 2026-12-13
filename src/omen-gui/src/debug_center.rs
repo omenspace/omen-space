@@ -81,7 +81,7 @@ fn disable_conflicts_command(conflicts: &[&str]) -> String {
     }
 }
 
-const GITHUB_NEW_ISSUE_BASE: &str = "https://github.com/yunusemreyl/omen-space/issues/new";
+const GITHUB_NEW_ISSUE_BASE: &str = "https://github.com/omenspace/omen-space/issues/new";
 const GITHUB_URL_MAX_BYTES: usize = 7000;
 const TRUNCATION_NOTICE: &str = "\n\n> _(Truncated for URL length — the complete untruncated dump was copied to your clipboard; press Ctrl+V to paste it in full.)_";
 

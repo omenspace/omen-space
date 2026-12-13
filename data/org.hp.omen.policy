@@ -14,7 +14,7 @@
 -->
 <policyconfig>
   <vendor>OMEN Space</vendor>
-  <vendor_url>https://github.com/yunusemreyl/omen-space</vendor_url>
+  <vendor_url>https://github.com/omenspace/omen-space</vendor_url>
   <icon_name>omenspace</icon_name>
 
   <action id="org.hp.omen.everyday">

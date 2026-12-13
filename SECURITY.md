@@ -15,7 +15,7 @@ If you discover a security vulnerability (for example: privilege escalation acro
 
 Report it privately via GitHub Security Advisories:
 
-- **Private Security Advisory:** https://github.com/yunusemreyl/omen-space/security/advisories/new
+- **Private Security Advisory:** https://github.com/omenspace/omen-space/security/advisories/new
 
 Include as much detail as possible:
 - Affected component (`omen-space-daemon`, `omen-gui`, `omen-cli`, `omen-tray`, `omen-overlay`, `driver/hp-wmi.c`, or `setup.sh`)

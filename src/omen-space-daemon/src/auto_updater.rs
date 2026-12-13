@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const COMPILED_GIT_SHA: &str = env!("OMEN_GIT_SHA");
 pub const COMPILED_GIT_SHORT_SHA: &str = env!("OMEN_GIT_SHORT_SHA");
-pub const REPO_OWNER_NAME: &str = "yunusemreyl/omen-space";
+pub const REPO_OWNER_NAME: &str = "omenspace/omen-space";
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct AppUpdateInfo {

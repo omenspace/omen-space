@@ -2,7 +2,7 @@
 # ==============================================================================
 # OMENSpace Web Installer
 # Automated installer for OMENSpace (Daemon, GUI, CLI, Tray, Kernel Driver)
-# Repository: https://github.com/yunusemreyl/omen-space
+# Repository: https://github.com/omenspace/omen-space
 # ==============================================================================
 
 set -euo pipefail
@@ -20,7 +20,7 @@ info() { echo -e "${CYAN}[i]${NC} $1"; }
 warn() { echo -e "${YELLOW}[!]${NC} $1"; }
 err() { echo -e "${RED}[✗]${NC} $1"; exit 1; }
 
-REPO="yunusemreyl/omen-space"
+REPO="omenspace/omen-space"
 TMP_DIR="/tmp/omen-space-install"
 
 if [ "$EUID" -ne 0 ]; then
@@ -112,7 +112,7 @@ if [ "$CHANNEL" == "stable" ]; then
     # Try fetching latest release tag or top tag from GitHub
     LATEST_TAG=""
     if command -v curl &> /dev/null; then
-        LATEST_TAG=$(curl -s "https://api.github.com/repos/$REPO/tags" 2>/dev/null | grep -m 1 '"name":' | sed -E 's/.*"([^"]+)".*/\1/' || true)
+        LATEST_TAG=$(curl -fsSL "https://api.github.com/repos/$REPO/tags" 2>/dev/null | grep -m 1 '"name":' | sed -E 's/.*"([^"]+)".*/\1/' || true)
     fi
 
     # Fallback to v2.2.0 if API query failed or was empty

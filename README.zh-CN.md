@@ -7,7 +7,7 @@
   基于 **Rust** 与 **GTK4 + Libadwaita** 从零构建，带来近乎零开销的响应体验。
 
   <p>
-    <a href="https://github.com/yunusemreyl/omen-space/releases/latest">
+    <a href="https://github.com/omenspace/omen-space/releases/latest">
       <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2.8.1-e11d48?style=flat-square" alt="版本 v2.8.1" />
     </a>
     <a href="LICENSE">
@@ -48,13 +48,13 @@
 运行一键安装脚本即可自动检测发行版、安装构建依赖、编译工作区并注册 DKMS 内核驱动（`hp-wmi` 与 `hp-omen-extra`）：
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --stable
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --stable
 ```
 
 如需直接跟踪 `main` 分支的最新提交（canary）：
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --canary
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --canary
 ```
 
 <details>
@@ -62,21 +62,21 @@ curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.
 
 #### 手动安装（Ubuntu/Debian、Fedora、Arch、openSUSE）
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 sudo ./setup.sh install
 ```
 
 #### Arch Linux (`makepkg`)
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 makepkg -si
 ```
 
 #### NixOS (Flakes)
 ```bash
-nix profile install github:yunusemreyl/omen-space
+nix profile install github:omenspace/omen-space
 ```
 
 #### 更新或卸载

@@ -17,7 +17,7 @@ Esta guía explica cómo instalar, actualizar y desinstalar OMEN Space en Linux.
 Detecta tu distribución, instala las dependencias, compila todo e instala el módulo del kernel:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash
 ```
 
 El instalador te pedirá elegir un canal:
@@ -30,13 +30,13 @@ El instalador te pedirá elegir un canal:
 Para saltarte la pregunta y usar Canary directamente:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --canary
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --canary
 ```
 
 ## Método 2: clonar el repositorio
 
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 sudo ./setup.sh install
 ```
@@ -65,7 +65,7 @@ El script también necesita **Rust** (`cargo`). Si no lo encuentra, intenta inst
 ## Método 3: Arch Linux (PKGBUILD)
 
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 makepkg -si
 ```
@@ -73,7 +73,7 @@ makepkg -si
 ## Método 4: NixOS (Flakes)
 
 ```bash
-nix profile install github:yunusemreyl/omen-space
+nix profile install github:omenspace/omen-space
 ```
 
 ## Qué hace la instalación
@@ -136,7 +136,7 @@ cd omen-space
 sudo ./setup.sh uninstall
 ```
 
-Si borraste la carpeta, clona de nuevo el repositorio (`git clone https://github.com/yunusemreyl/omen-space.git`) y ejecuta el comando anterior desde ahí. El desinstalador detiene y desactiva el servicio, elimina los binarios, las reglas de `udev`, la configuración de D-Bus y el módulo DKMS.
+Si borraste la carpeta, clona de nuevo el repositorio (`git clone https://github.com/omenspace/omen-space.git`) y ejecuta el comando anterior desde ahí. El desinstalador detiene y desactiva el servicio, elimina los binarios, las reglas de `udev`, la configuración de D-Bus y el módulo DKMS.
 
 ---
 

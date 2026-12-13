@@ -7,7 +7,7 @@
   Sıfıra yakın sistem yükü için baştan sona **Rust** ile **GTK4 ve Libadwaita** kullanılarak geliştirilmiştir.
 
   <p>
-    <a href="https://github.com/yunusemreyl/omen-space/releases/latest">
+    <a href="https://github.com/omenspace/omen-space/releases/latest">
       <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.8.1-e11d48?style=flat-square" alt="Sürüm v2.8.1" />
     </a>
     <a href="LICENSE">
@@ -48,13 +48,13 @@
 Dağıtımınızı otomatik olarak algılamak, derleme bağımlılıklarını kurmak, çalışma alanını derlemek ve DKMS çekirdek sürücülerini (`hp-wmi` & `hp-omen-extra`) kaydetmek için tek satırlık kurulum komutunu çalıştırın:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --stable
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --stable
 ```
 
 `main` dalındaki en güncel commit'leri doğrudan takip etmek için:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --canary
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --canary
 ```
 
 <details>
@@ -62,21 +62,21 @@ curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.
 
 #### Manuel Kurulum (Ubuntu/Debian, Fedora, Arch, openSUSE)
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 sudo ./setup.sh install
 ```
 
 #### Arch Linux (`makepkg`)
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 makepkg -si
 ```
 
 #### NixOS (Flakes)
 ```bash
-nix profile install github:yunusemreyl/omen-space
+nix profile install github:omenspace/omen-space
 ```
 
 #### Güncelleme veya Kaldırma

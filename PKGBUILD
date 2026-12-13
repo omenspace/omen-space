@@ -6,7 +6,7 @@ pkgver=2.8.1
 pkgrel=1
 pkgdesc="Advanced HP Omen/Victus laptop manager for Linux with RGB, Fan, and MUX control"
 arch=('x86_64')
-url="https://github.com/yunusemreyl/omen-space"
+url="https://github.com/omenspace/omen-space"
 license=('GPL-3.0-only')
 depends=('dkms' 'polkit' 'gtk4' 'libadwaita' 'gtk4-layer-shell')
 optdepends=(
@@ -18,7 +18,7 @@ optdepends=(
 makedepends=('git' 'gcc' 'make' 'pkg-config' 'rust')
 provides=('omen-space')
 conflicts=('omen-space' 'hp-laptop-manager' 'omenctl')
-source=('git+https://github.com/yunusemreyl/omen-space.git')
+source=('git+https://github.com/omenspace/omen-space.git')
 sha256sums=('SKIP')
 
 pkgver() {

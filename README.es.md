@@ -7,7 +7,7 @@
   Escrito íntegramente en **Rust** con **GTK4 y Libadwaita** para un rendimiento instantáneo y mínimo consumo.
 
   <p>
-    <a href="https://github.com/yunusemreyl/omen-space/releases/latest">
+    <a href="https://github.com/omenspace/omen-space/releases/latest">
       <img src="https://img.shields.io/badge/Versi%C3%B3n-v2.8.1-e11d48?style=flat-square" alt="Versión v2.8.1" />
     </a>
     <a href="LICENSE">
@@ -46,13 +46,13 @@
 ## Instalación rápida
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --stable
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --stable
 ```
 
 Para instalar directamente desde la rama `main` (canary):
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --canary
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --canary
 ```
 
 ---

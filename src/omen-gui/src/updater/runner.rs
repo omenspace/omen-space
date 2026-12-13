@@ -14,7 +14,7 @@ use omen_types::{is_channel_update_available, is_newer_semver};
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const COMPILED_GIT_SHA: &str = env!("OMEN_GIT_SHA");
 const COMPILED_GIT_SHORT_SHA: &str = env!("OMEN_GIT_SHORT_SHA");
-const REPO_OWNER_NAME: &str = "yunusemreyl/omen-space";
+const REPO_OWNER_NAME: &str = "omenspace/omen-space";
 const UPDATE_CACHE_TTL: Duration = Duration::from_secs(300);
 
 #[derive(Debug, Clone)]
@@ -504,7 +504,7 @@ fn build_pkexec_update_command() -> tokio::process::Command {
             "  git -c safe.directory=\"$CACHE_REPO\" -C \"$CACHE_REPO\" fetch --all --prune && ",
             "  git -c safe.directory=\"$CACHE_REPO\" -C \"$CACHE_REPO\" merge --ff-only origin/main; ",
             "else ",
-            "  rm -rf \"$CACHE_REPO\" && git clone --depth 1 https://github.com/yunusemreyl/omen-space.git \"$CACHE_REPO\"; ",
+            "  rm -rf \"$CACHE_REPO\" && git clone --depth 1 https://github.com/omenspace/omen-space.git \"$CACHE_REPO\"; ",
             "fi; ",
             "echo \"$CACHE_REPO\" > /etc/omen-space/repo_path; ",
             "exec bash \"$CACHE_REPO/setup.sh\" update --from-gui"

@@ -708,8 +708,8 @@ prepare_update_repo() {
         origin_url=$(git -c safe.directory="$repo_dir" -C "$repo_dir" remote get-url origin 2>/dev/null || true)
         if git -c safe.directory="$repo_dir" -C "$repo_dir" remote get-url upstream >/dev/null 2>&1; then
             echo "upstream"
-        elif [[ "$origin_url" == *"github.com"* ]] && [[ "$origin_url" != *"yunusemreyl/omen-space"* ]]; then
-            echo "https://github.com/yunusemreyl/omen-space.git"
+        elif [[ "$origin_url" == *"github.com"* ]] && [[ "$origin_url" != *"omenspace/omen-space"* ]]; then
+            echo "https://github.com/omenspace/omen-space.git"
         else
             echo "origin"
         fi
@@ -719,10 +719,10 @@ prepare_update_repo() {
         local repo_dir="$1"
         local remote_url="$2"
         local tag=""
-        if [[ "$remote_url" == *"github.com/yunusemreyl/omen-space"* ]] && command -v curl >/dev/null 2>&1; then
+        if [[ "$remote_url" == *"github.com/omenspace/omen-space"* ]] && command -v curl >/dev/null 2>&1; then
             tag=$(curl -fsSL --connect-timeout 8 --max-time 15 \
                 -H "User-Agent: OmenSpace-Updater" \
-                "https://api.github.com/repos/yunusemreyl/omen-space/releases/latest" 2>/dev/null \
+                "https://api.github.com/repos/omenspace/omen-space/releases/latest" 2>/dev/null \
                 | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"(v[0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' \
                 | head -n 1 || true)
         fi
@@ -744,7 +744,7 @@ prepare_update_repo() {
     echo "====================================="
 
     local update_channel=""
-    local official_repo="https://github.com/yunusemreyl/omen-space.git"
+    local official_repo="https://github.com/omenspace/omen-space.git"
     local target_tag
     for arg in "$@"; do
         case "$arg" in

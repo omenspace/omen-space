@@ -7,7 +7,7 @@
   Built from the ground up in **Rust** with **GTK4 & Libadwaita** for near-zero overhead.
 
   <p>
-    <a href="https://github.com/yunusemreyl/omen-space/releases/latest">
+    <a href="https://github.com/omenspace/omen-space/releases/latest">
       <img src="https://img.shields.io/badge/Release-v2.8.1-e11d48?style=flat-square" alt="Release v2.8.1" />
     </a>
     <a href="LICENSE">
@@ -48,13 +48,13 @@
 Run the one-line installer to automatically detect your distribution, install build dependencies, compile the workspace, and register the DKMS kernel drivers (`hp-wmi` & `hp-omen-extra`):
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --stable
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --stable
 ```
 
 To track the latest commits directly from `main`:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.sh | sudo bash -s -- --canary
+curl -sSL https://raw.githubusercontent.com/omenspace/omen-space/main/install.sh | sudo bash -s -- --canary
 ```
 
 <details>
@@ -62,21 +62,21 @@ curl -sSL https://raw.githubusercontent.com/yunusemreyl/omen-space/main/install.
 
 #### Manual Install (Ubuntu/Debian, Fedora, Arch, openSUSE)
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 sudo ./setup.sh install
 ```
 
 #### Arch Linux (`makepkg`)
 ```bash
-git clone https://github.com/yunusemreyl/omen-space.git
+git clone https://github.com/omenspace/omen-space.git
 cd omen-space
 makepkg -si
 ```
 
 #### NixOS (Flakes)
 ```bash
-nix profile install github:yunusemreyl/omen-space
+nix profile install github:omenspace/omen-space
 ```
 
 #### Update or Uninstall
