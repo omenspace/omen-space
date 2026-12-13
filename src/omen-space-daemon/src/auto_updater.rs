@@ -31,7 +31,7 @@ pub struct AutoUpdateService;
 /// Root-owned copy updates are built from when the configured checkout isn't
 /// root-only (e.g. a user's clone in /home).
 pub const CACHE_REPO: &str = "/var/cache/omen-space/repo";
-pub const OFFICIAL_REPO_URL: &str = "https://github.com/yunusemreyl/omen-space.git";
+pub const OFFICIAL_REPO_URL: &str = "https://github.com/omenspace/omen-space.git";
 
 /// The update runs `setup.sh` as root. These must not be changeable by
 /// anyone but root, or any program running as that user could get root at
