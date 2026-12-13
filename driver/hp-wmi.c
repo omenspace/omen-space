@@ -37,6 +37,9 @@
 #include <linux/string.h>
 #include <linux/types.h>
 #include <linux/version.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+#include <linux/devm-helpers.h>
+#endif
 #include <linux/workqueue.h>
 
 #ifdef CONFIG_X86
@@ -251,10 +254,12 @@ static const char *const omen_timed_thermal_profile_boards[] = {
 	"8BAD",
 };
 
-/* DMI board names of Victus 16-d laptops */
+/* DMI board names of Victus 16-d and 16-e laptops */
 static const char *const victus_thermal_profile_boards[] = {
+	"88EE",
 	"88F8",
 	"8A25",
+	"8A26",
 };
 
 /* DMI board names of Victus 16-r and Victus 16-s laptops */
@@ -542,6 +547,36 @@ static const struct dmi_system_id victus_s_thermal_profile_boards[] __initconst 
 		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8C2F")},
 		.driver_data = (void *)&victus_s_thermal_params,
 	},
+	{
+		/* 8B2F: HP Victus 15-fb3xxx / Victus S (upstream hp-wmi) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8B2F")},
+		.driver_data = (void *)&victus_s_thermal_params,
+	},
+	{
+		/* 8BAA: OMEN by HP Gaming Laptop 16 (upstream hp-wmi) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8BAA")},
+		.driver_data = (void *)&omen_v1_thermal_params,
+	},
+	{
+		/* 8BB3: OMEN Transcend 16 (upstream hp-wmi; keep Victus-S fan probing) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8BB3")},
+		.driver_data = (void *)&omen_v1_unknown_ec_thermal_params,
+	},
+	{
+		/* 8DD6: OMEN MAX 16-ak0xxx (upstream hp-wmi; keep Victus-S fan probing) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8DD6")},
+		.driver_data = (void *)&omen_v1_unknown_ec_thermal_params,
+	},
+	{
+		/* 8DE1: HP Laptop 15-fd1xxx (upstream hp-wmi) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8DE1")},
+		.driver_data = (void *)&victus_s_thermal_params,
+	},
+	{
+		/* 8F1C: OMEN by HP Gaming Laptop 16-am2xxx (upstream hp-wmi) */
+		.matches    = {DMI_MATCH(DMI_BOARD_NAME, "8F1C")},
+		.driver_data = (void *)&omen_v1_legacy_thermal_params,
+	},
 	{},
 };
 
@@ -807,6 +842,8 @@ struct hp_wmi_hwmon_priv {
 	s8  prev_mode;
 	u8  pwm;
 	bool fan_speed_available; /* true only when fan table query succeeded */
+	bool has_any_fan;         /* false only when WMI reports zero usable fans */
+	bool pwm2_independent;    /* true once userspace writes pwm2 directly */
 	bool uses_victus_s_fan_commands;
 	struct delayed_work keep_alive_dwork;
 	/*
@@ -855,16 +892,30 @@ struct victus_s_fan_table {
 #define KEEP_ALIVE_DELAY_SECS 90
 #define VICTUS_S_WATCHDOG_EXPIRY_SECS 125
 
+static inline u8 rpm_to_pwm_max(u8 rpm, u8 max_rpm)
+{
+	if (!max_rpm)
+		return 0;
+	return fixp_linear_interpolate(0, 0, max_rpm, U8_MAX,
+				       clamp_val(rpm, 0, max_rpm));
+}
+
+static inline u8 pwm_to_rpm_max(u8 pwm, u8 max_rpm)
+{
+	if (!max_rpm)
+		return 0;
+	return fixp_linear_interpolate(0, 0, U8_MAX, max_rpm,
+				       clamp_val(pwm, 0, U8_MAX));
+}
+
 static inline u8 rpm_to_pwm(u8 rpm, struct hp_wmi_hwmon_priv *priv)
 {
-	return fixp_linear_interpolate(0, 0, priv->max_rpm, U8_MAX,
-				       clamp_val(rpm, 0, priv->max_rpm));
+	return rpm_to_pwm_max(rpm, priv->max_rpm);
 }
 
 static inline u8 pwm_to_rpm(u8 pwm, struct hp_wmi_hwmon_priv *priv)
 {
-	return fixp_linear_interpolate(0, 0, U8_MAX, priv->max_rpm,
-				       clamp_val(pwm, 0, U8_MAX));
+	return pwm_to_rpm_max(pwm, priv->max_rpm);
 }
 
 /* Map output size to the corresponding WMI method id */
@@ -995,8 +1046,8 @@ check_retry:
         if (!outsize)
                 goto out_free;
 
-        actual_outsize = min(outsize,
-                             (int)(obj->buffer.length - sizeof(*bios_return)));
+        actual_outsize = min_t(u32, outsize,
+                               obj->buffer.length - sizeof(*bios_return));
         memcpy(buffer, obj->buffer.pointer + sizeof(*bios_return),
                actual_outsize);
         memset(buffer + actual_outsize, 0, outsize - actual_outsize);
@@ -3511,7 +3562,9 @@ static int __init hp_wmi_bios_setup(struct platform_device *device)
 
 static void __exit hp_wmi_bios_remove(struct platform_device *device)
 {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)
 	struct hp_wmi_hwmon_priv *priv;
+#endif
 	int i;
 
 	for (i = 0; i < rfkill2_count; i++) {
@@ -3532,9 +3585,11 @@ static void __exit hp_wmi_bios_remove(struct platform_device *device)
 		rfkill_destroy(wwan_rfkill);
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 13, 0)
 	priv = platform_get_drvdata(device);
 	if (priv)
 		cancel_delayed_work_sync(&priv->keep_alive_dwork);
+#endif
 
 	if (platform_profile_support) {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(6, 14, 0)
@@ -3678,14 +3733,21 @@ static umode_t hp_wmi_hwmon_is_visible(const void *data,
 
 	switch (type) {
 	case hwmon_pwm:
-		/* Only channel 0 carries a meaningful PWM value */
-		if (channel != 0)
+		if (!priv->has_any_fan)
 			return 0;
-		if (attr == hwmon_pwm_input && !priv->fan_speed_available)
-			return 0;
-		return 0644;
+		if (channel == 0) {
+			if (attr == hwmon_pwm_input && !priv->fan_speed_available)
+				return 0;
+			return 0644;
+		}
+		if (channel == 1 && attr == hwmon_pwm_input &&
+		    priv->fan_speed_available && priv->max_rpms[1] > 0)
+			return 0644;
+		return 0;
 
 	case hwmon_fan:
+		if (!priv->has_any_fan)
+			return 0;
 		if (attr == hwmon_fan_input) {
 			if (priv->fan_speed_available) {
 				if (priv->uses_victus_s_fan_commands ? (hp_wmi_get_fan_speed_victus_s(channel) >= 0) : (hp_wmi_get_fan_speed(channel) >= 0))
@@ -3745,6 +3807,8 @@ static int hp_wmi_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
 
 	case hwmon_pwm:
 		if (attr == hwmon_pwm_input) {
+			u8 ch_max;
+
 			if (!priv->fan_speed_available) {
 				ret = -EOPNOTSUPP;
 				break;
@@ -3757,7 +3821,10 @@ static int hp_wmi_hwmon_read(struct device *dev, enum hwmon_sensor_types type,
 				ret = rpm;
 				break;
 			}
-			*val = rpm_to_pwm(rpm / 100, priv);
+			ch_max = (channel == 1 && priv->max_rpms[1] >= 100)
+				 ? (u8)(priv->max_rpms[1] / 100)
+				 : priv->max_rpm;
+			*val = rpm_to_pwm_max(rpm / 100, ch_max);
 			ret  = 0;
 			break;
 		}
@@ -3796,6 +3863,8 @@ static int hp_wmi_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
 	switch (type) {
 	case hwmon_pwm:
 		if (attr == hwmon_pwm_input) {
+			u8 ch_max;
+
 			if (channel < 0 || channel > 1) {
 				ret = -EINVAL;
 				break;
@@ -3808,15 +3877,24 @@ static int hp_wmi_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
 				ret = -EINVAL;
 				break;
 			}
+			ch_max = (channel == 1 && priv->max_rpms[1] >= 100)
+				 ? (u8)(priv->max_rpms[1] / 100)
+				 : priv->max_rpm;
 			if (val == 0) {
 				rpm = 0;
 			} else {
-				rpm = pwm_to_rpm(val, priv);
-				rpm = clamp_val(rpm, priv->min_rpm, priv->max_rpm);
+				rpm = pwm_to_rpm_max(val, ch_max);
+				rpm = clamp_val(rpm, priv->min_rpm, ch_max);
 			}
-			priv->target_rpms[0] = (u16)rpm * 100;
-			priv->target_rpms[1] = (u16)(rpm > 0 ? (rpm + priv->gpu_delta) * 100 : 0);
-			priv->pwm = val;
+			if (channel == 1) {
+				priv->target_rpms[1] = (u16)rpm * 100;
+				priv->pwm2_independent = true;
+			} else {
+				priv->target_rpms[0] = (u16)rpm * 100;
+				if (!priv->pwm2_independent)
+					priv->target_rpms[1] = (u16)(rpm > 0 ? (rpm + priv->gpu_delta) * 100 : 0);
+				priv->pwm = val;
+			}
 			ret = hp_wmi_apply_fan_settings(priv);
 			break;
 		}
@@ -3824,6 +3902,7 @@ static int hp_wmi_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
 		/* hwmon_pwm_enable */
 		switch (val) {
 		case PWM_MODE_MAX:
+			priv->pwm2_independent = false;
 			priv->mode = PWM_MODE_MAX;
 			ret = hp_wmi_apply_fan_settings(priv);
 			break;
@@ -3872,6 +3951,7 @@ static int hp_wmi_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
 					priv->target_rpms[1] = rpm;
 			}
 
+			priv->pwm2_independent = false;
 			priv->mode = PWM_MODE_MANUAL;
 			ret = hp_wmi_apply_fan_settings(priv);
 			break;
@@ -3897,6 +3977,7 @@ static int hp_wmi_hwmon_write(struct device *dev, enum hwmon_sensor_types type,
 			cancel_delayed_work_sync(&priv->keep_alive_dwork);
 			mutex_lock(&priv->hwmon_lock);
 
+			priv->pwm2_independent = false;
 			priv->mode = PWM_MODE_AUTO;
 			ret = hp_wmi_apply_fan_settings(priv);
 			break;
@@ -3940,7 +4021,9 @@ static const struct hwmon_channel_info *const info[] = {
 	HWMON_CHANNEL_INFO(fan,
 			   HWMON_F_INPUT | HWMON_F_TARGET | HWMON_F_MAX,
 			   HWMON_F_INPUT | HWMON_F_TARGET | HWMON_F_MAX),
-	HWMON_CHANNEL_INFO(pwm, HWMON_PWM_ENABLE | HWMON_PWM_INPUT),
+	HWMON_CHANNEL_INFO(pwm,
+			   HWMON_PWM_ENABLE | HWMON_PWM_INPUT,
+			   HWMON_PWM_INPUT),
 	NULL
 };
 
@@ -4063,6 +4146,8 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 	int cpu_rpm, gpu_rpm, ret;
 
 	priv->mode = PWM_MODE_AUTO;
+	priv->has_any_fan = false;
+	priv->pwm2_independent = false;
 
 	/*
 	 * Fan table queries and Victus S fan speed commands only apply to
@@ -4071,6 +4156,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 	if (is_omen_thermal_profile() && !is_victus_s_thermal_profile()) {
 		pr_info("Omen board detected, setting fallback fan speed limits for manual mode\n");
 		hp_wmi_set_fallback_fan_limits(priv);
+		priv->has_any_fan = true;
 		priv->uses_victus_s_fan_commands = false;
 		return 0;
 	}
@@ -4079,7 +4165,13 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 		if (force_fan_control_support) {
 			pr_info("Forcing fan control support on non-Victus-S board\n");
 			hp_wmi_set_fallback_fan_limits(priv);
+			priv->has_any_fan = true;
 			priv->uses_victus_s_fan_commands = false;
+		} else {
+			priv->has_any_fan =
+				(hp_wmi_get_fan_count_userdefine_trigger() > 0) ||
+				(hp_wmi_get_fan_speed(CPU_FAN) >= 0) ||
+				(hp_wmi_get_fan_speed(GPU_FAN) >= 0);
 		}
 		return 0;
 	}
@@ -4100,6 +4192,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 		hp_wmi_set_fallback_fan_limits(priv);
 		priv->uses_victus_s_fan_commands = false;
 		priv->fan_speed_available = false;
+		priv->has_any_fan = true;
 		return 0;
 	}
 
@@ -4156,6 +4249,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 				priv->target_rpms[1] = 0;
 				priv->prev_mode      = -1;
 				priv->fan_speed_available = true;
+				priv->has_any_fan = true;
 				priv->uses_victus_s_fan_commands = true;
 				return 0;
 			}
@@ -4170,6 +4264,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 	if (cpu_rpm >= 0 && gpu_rpm >= 0) {
 		pr_info("Fan table query unsupported, using fallback fan speed probing with safe limits\n");
 		hp_wmi_set_fallback_fan_limits(priv);
+		priv->has_any_fan = true;
 		priv->uses_victus_s_fan_commands = true;
 		return 0;
 	}
@@ -4180,6 +4275,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 	if (cpu_rpm >= 0 && gpu_rpm >= 0) {
 		pr_info("Victus-S fan queries unsupported on this board, using standard Omen fan commands\n");
 		hp_wmi_set_fallback_fan_limits(priv);
+		priv->has_any_fan = true;
 		priv->uses_victus_s_fan_commands = false;
 		return 0;
 	}
@@ -4188,10 +4284,12 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 	if (force_fan_control_support) {
 		pr_warn("Forcing fan control support despite probe failures, falling back to 5000 RPM safe limits\n");
 		hp_wmi_set_fallback_fan_limits(priv);
+		priv->has_any_fan = true;
 		priv->uses_victus_s_fan_commands = false; /* Safest default */
 		return 0;
 	}
 
+	priv->has_any_fan = (hp_wmi_get_fan_count_userdefine_trigger() > 0);
 	pr_info("Fan controls unsupported on this board, manual fan control unavailable\n");
 	return 0;
 }
@@ -4213,15 +4311,31 @@ static int hp_wmi_hwmon_init(void)
 	if (ret)
 		return ret;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
+	/*
+	 * Set up keep_alive_dwork before registering hwmon so that, on teardown,
+	 * it is cancelled only after the sysfs writers that schedule it are gone.
+	 */
+	ret = devm_delayed_work_autocancel(dev, &priv->keep_alive_dwork,
+					   hp_wmi_hwmon_keep_alive_handler);
+	if (ret)
+		return ret;
+#else
 	INIT_DELAYED_WORK(&priv->keep_alive_dwork,
 			  hp_wmi_hwmon_keep_alive_handler);
 	platform_set_drvdata(hp_wmi_platform_dev, priv);
+#endif
 
 	hwmon = devm_hwmon_device_register_with_info(dev, "hp", priv,
 						     &chip_info, NULL);
 	if (IS_ERR(hwmon)) {
 		dev_err(dev, "Could not register hp hwmon device\n");
 		return PTR_ERR(hwmon);
+	}
+
+	if (!priv->has_any_fan) {
+		dev_info(dev, "No usable fans reported by WMI, disabling fan support\n");
+		return 0;
 	}
 
 	/*

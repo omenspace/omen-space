@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Upstream Linux `hp-wmi` board & dual-channel `pwm2` sync (`driver/hp-wmi.c`):** Added upstream board entries `88EE` (Victus 16-e0xxx), `8A26` (Victus 16-d1xxx), `8B2F` (Victus 15-fb3xxx), `8BAA` (OMEN 16), `8BB3` (OMEN Transcend 16), `8DD6` (OMEN MAX 16-ak0xxx), `8DE1` (HP Laptop 15-fd1xxx), and `8F1C` (OMEN 16-am2xxx), plus independent second PWM channel (`pwm2`) support alongside `fan1_target`/`fan2_target`.
+
+### Fixed
+- **Upstream Linux `hp-wmi` query & teardown safety (`driver/hp-wmi.c`):** Used unsigned `min_t(u32, ...)` bounds in `hp_wmi_perform_query()`, switched `keep_alive_dwork` cleanup to `devm_delayed_work_autocancel()` on Linux `>= 5.13` to avoid unload teardown races, and hid `hwmon` fan/PWM attributes cleanly when WMI reports zero usable fans.
+
 ---
 
 ## [2.8.2] - 2026-12-13
