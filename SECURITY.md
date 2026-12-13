@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `2.5.x` (latest release on `main`) | Yes |
-| `< 2.5.0` | Security fixes only backported upon request; please upgrade to `2.5.x` |
+| `2.8.x` (latest release on `main`) | Yes |
+| `< 2.8.0` | Security fixes only backported upon request; please upgrade to `2.8.x` |
 
 ---
 
@@ -39,9 +39,13 @@ OMEN Space follows a strict **split-privilege architecture**:
    - Run exclusively with standard desktop user privileges (`never` as root).
    - Communicate with the daemon over the Linux System Bus (`org.hp.omen.*`).
 
-3. **D-Bus & Device Access Policy (`data/org.hp.omen.conf`, `data/99-omen-space.rules`):**
+3. **D-Bus, Polkit & Device Access Policy (`data/org.hp.omen.conf`, `data/org.hp.omen.policy`, `data/99-omen-space.rules`):**
    - Ownership of `org.hp.omen` on the system D-Bus is restricted strictly to `root`.
    - Method calls to `org.hp.omen` are restricted by D-Bus policy to `root` and members of the `omen-hw`, `wheel`, or `adm` groups.
+   - Polkit authorization separates **Everyday** actions (`org.hp.omen.everyday` — profiles, fans, lighting, battery care, Network Booster, app profiles, allowed for the active local session) from **Sensitive** actions (`org.hp.omen.sensitive` — CPU voltage / TCC, power limits, thermal protection, GPU MUX, keyboard fixes, settings import, camera re-enable, and updates, requiring administrator authentication). Every authorization decision is logged to `/var/lib/omen-space-daemon/history.json`.
+
+4. **Root-Owned In-App Updates (`auto_updater.rs`, `setup.sh`):**
+   - In-app updates only build from a local checkout if `setup.sh`, the checkout, `.git/config`, `.git/hooks`, and every parent directory are owned by `root` and not group/other-writable. Otherwise updates are cloned (with hooks disabled) and built inside the root-owned cache `/var/cache/omen-space/repo`, with canary commits verified against `OMEN_EXPECTED_COMMIT`.
 
 4. **Kernel Driver Guards (`driver/hp-wmi.c`, `driver/hp-omen-extra.c`):**
    - `battery_charge_mode` enforces a strict write whitelist (`auto`, `inhibit`, `hold`) and intentionally refuses firmware force-discharge (`0x0200`) and shipping-mode (`0x0600` / `0x0700`) commands.

@@ -15,7 +15,7 @@
         packages = {
           omen-space = pkgs.rustPlatform.buildRustPackage {
             pname = "omen-space";
-            version = "2.8.1";
+            version = "2.8.2";
 
             src = ./.;
 
@@ -145,7 +145,7 @@
             boot.extraModulePackages = [
               (config.boot.kernelPackages.callPackage ({ stdenv, lib, kernel }: stdenv.mkDerivation {
                 pname = "omen-space-driver";
-                version = "2.8.1";
+                version = "2.8.2";
                 src = "${self.packages.${system}.omen-space.src}/driver";
                 hardeningDisable = [ "pic" ];
                 nativeBuildInputs = kernel.moduleBuildDependencies;

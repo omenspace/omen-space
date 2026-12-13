@@ -2,7 +2,7 @@
 
 Esta guía explica cómo instalar, actualizar y desinstalar OMEN Space en Linux. Describe exactamente lo que hacen los scripts `install.sh` y `setup.sh` del repositorio.
 
-> English: see the [README](../README.md#-quick-install).
+> English: see the [README](../README.md#installation).
 
 ## Requisitos
 

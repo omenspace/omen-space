@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="images/omenspace.png" alt="OMEN Space Logo" width="110" />
+  <img src="../../images/omenspace.png" alt="OMEN Space Logo" width="110" />
 
   # OMEN Space
 
@@ -8,9 +8,9 @@
 
   <p>
     <a href="https://github.com/omenspace/omen-space/releases/latest">
-      <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2.8.1-e11d48?style=flat-square" alt="版本 v2.8.1" />
+      <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-v2.8.2-e11d48?style=flat-square" alt="版本 v2.8.2" />
     </a>
-    <a href="LICENSE">
+    <a href="../../LICENSE">
       <img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-GPL--3.0-10b981?style=flat-square" alt="许可证" />
     </a>
     <img src="https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-Rust-f97316?style=flat-square" alt="Rust" />
@@ -18,11 +18,11 @@
   </p>
 
   <p>
-    <a href="README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.es.md">Español</a> · <b>简体中文</b>
+    <a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.es.md">Español</a> · <b>简体中文</b>
   </p>
 
   <br />
-  <img src="images/perf.png" width="92%" alt="OMEN Space — 性能模式与固定遥测栏" />
+  <img src="../../images/perf.png" width="92%" alt="OMEN Space — 性能模式与固定遥测栏" />
 </div>
 
 ---
@@ -40,6 +40,7 @@
 | **RGB 灯效工作室** | 支持 OMEN 4 分区、Victus 单区、机身灯条（Lightbar）、桌面 RGB 与 HID 单键 RGB（Darfon `0d62:54bf` / `0d62:30bf` + Primax `0xFF13` McuSDK2），具备守护进程同步预览、命名单键预设、物理灯位校准、系统键盘布局自动识别（`EN`/`DE`/`TR-Q`/`IT`/`ES`）与低延迟灯效动画。 |
 | **快捷控制浮窗（默认 `Shift+F2`，可自定义）** | 原生 Libadwaita 悬浮面板，支持快捷键操作（`1–3`、`Q/W/E`）、多设备 evdev 热键监听，并与系统托盘及主界面实时同步遥测条。 |
 | **统一设置中心** | 简洁的 **常规 \| 更新 \| 诊断** 分栏，提供一键生成 GitHub **完整系统信息导出**、OTA + `fwupd`（LVFS）更新检查、冲突服务检测、Feral GameMode 自动联动、单文件设置备份/恢复以及按应用自动切换配置。 |
+| **安全与隐私** | 只读系统安全态势检查（Secure Boot、MOK 驱动签名、TPM、内核锁定、CPU 漏洞缓解、BIOS/fwupd、LUKS 与防火墙）、Polkit 分级授权（`everyday`/`sensitive`）及可检索变更历史、降压 60 秒试用保护、USB 摄像头与麦克风隐私锁定、可选 BadUSB / TCP 监听告警，以及仅使用 root 所属缓存源构建的应用内更新。 |
 
 ---
 
@@ -91,28 +92,28 @@ sudo ./setup.sh uninstall   # 干净移除守护进程、界面与 DKMS 模块
 ## 界面预览
 
 <p align="center">
-  <img src="images/monitor.png" width="49%" alt="系统监控" />
-  <img src="images/undervolt.png" width="49%" alt="功耗与电池" />
+  <img src="../../images/monitor.png" width="49%" alt="系统监控" />
+  <img src="../../images/undervolt.png" width="49%" alt="功耗与电池" />
 </p>
 <p align="center">
-  <img src="images/mux.png" width="49%" alt="显卡切换 (MUX)" />
-  <img src="images/keyboard.png" width="49%" alt="RGB 灯效工作室" />
+  <img src="../../images/mux.png" width="49%" alt="显卡切换 (MUX)" />
+  <img src="../../images/keyboard.png" width="49%" alt="RGB 灯效工作室" />
 </p>
 <p align="center">
-  <img src="images/appprofiles.png" width="49%" alt="应用配置管理器" />
-  <img src="images/settings.png" width="49%" alt="设置中心" />
+  <img src="../../images/appprofiles.png" width="49%" alt="应用配置管理器" />
+  <img src="../../images/settings.png" width="49%" alt="设置中心" />
 </p>
 
 <details>
 <summary><b>更多视图（快捷控制浮窗、更新、诊断与交互式 CLI）</b></summary>
 <br />
 <p align="center">
-  <img src="images/updater.png" width="49%" alt="设置 — 更新" />
-  <img src="images/diagnostic.png" width="49%" alt="设置 — 诊断" />
+  <img src="../../images/updater.png" width="49%" alt="设置 — 更新" />
+  <img src="../../images/diagnostic.png" width="49%" alt="设置 — 诊断" />
 </p>
 <p align="center">
-  <img src="images/overlay.png" width="46%" alt="OMEN 快捷控制浮窗" />
-  <img src="images/cli.png" width="49%" alt="交互式 CLI" />
+  <img src="../../images/overlay.png" width="46%" alt="OMEN 快捷控制浮窗" />
+  <img src="../../images/cli.png" width="49%" alt="交互式 CLI" />
 </p>
 </details>
 
@@ -131,31 +132,20 @@ sudo ./setup.sh uninstall   # 干净移除守护进程、界面与 DKMS 模块
 
 ---
 
-## v2.8.1 更新亮点
+## v2.8.2 更新亮点
 
-- **性能页紧凑电源同步开关：** 移除占空间的独立两行开关卡片，将 **系统电源同步** 与 **电池省电** 精简为**性能模式**标题栏右侧的紧凑开关按钮，保留完整悬浮提示与 `TLP` / `auto-cpufreq` 检测。
-- **系统监控 `硬件 | 网络` 分栏重构：** 顶部加入分段式 **硬件 \| 网络** 切换栏与实时 **网络** 速率摘要格；将 Network Booster 拆分为 3 张独立卡片，支持渐进式展开、状态徽章与一键复制 `omen-cli game-run`（带 Toast 提示），并将 `SysMon.WatchNetwork` ICMP 探测严格限制在 **网络** 页可见期间执行。
-- **RGB 灯效工作室自动识别键盘布局：** 移除手动布局下拉框；`KeyboardLayout::detect_system()` 自动从 GNOME/GTK、KDE `kxkbrc`、COSMIC、Hyprland/Sway/labwc、`/etc/default/keyboard` / `vconsole.conf` 与纯 X11 读取并匹配 `EN`、`DE`、`TR-Q`、`IT`、`ES`。
-- **混合显卡 `D3cold` 防唤醒保护与依赖维护（`#468`–`#473`）：** `omen-gui` / `omen-overlay` 在混合显卡环境下默认使用 `GSK_RENDERER=gl`，守护进程通过 sysfs `runtime_status`、DRM 挂起检查与被动 PCI/hwmon 读取避免唤醒处于 `D3cold` 的独显（同步升级 `zbus 5.19`、`evdev 0.13.2` 及 `PKGBUILD` / `flake.nix`）。
+- **安全与隐私套件（`#489`，步骤 1–7）：** 新增侧边栏 **安全** 页面（`org.hp.omen.Security`、`omen-cli security`）、Polkit `everyday`/`sensitive` 分级授权、500 条变更历史、降压 60 秒试用保护、USB 摄像头与麦克风隐私控制、可选 BadUSB / TCP 监听告警，以及受 root 校验的 `/var/cache/omen-space/repo` 更新源构建机制。
+- **监控、独显与网络修复：** 新增 CPU（`#479`）与 GPU **频率** 遥测、外接显示器连接独显时的持续采样、`8C58` 独显 cTGP/PPAB 功耗释放修复（`#486`）、正常重启保留降压偏移、适配 WireGuard/Proton VPN 独立路由表的 Dual Force 避让逻辑，以及 Network Booster `waiting_for_network` 状态优化。
+- **机型数据库与组织迁移：** 正式迁移至 `omenspace` GitHub 组织；新增已验证机型 `8BC2`（Victus 16-r0xxx，`#481`）并启用 `878A` WMI 电池充电限制验证（`#474`）。
 
----
-
-## 历史版本：v2.8.0
-
-- **Linux Network Booster 网络套件（`#458`–`#464`，可选开启，由 [@EttoreCSenatore](https://github.com/EttoreCSenatore) 贡献）：**
-  - **网络监视器与历史图表（`#459`）：** 物理网卡识别、实时吞吐量、按需 ICMP 网关与互联网（`1.1.1.1`）延迟/抖动/丢包监测（`SysMon.WatchNetwork`）、3 分钟 Cairo 历史曲线与 `omen-cli system network`。
-  - **降低负载下的延迟（`#460`）：** 可选开启的 CAKE + IFB（`omen-ifb0`）抗缓冲区膨胀整形，支持 `diffserv4`、自定义 qdisc 保护及自动回滚清理（`org.hp.omen.Network`、`omen-cli system lag-reduction`）。
-  - **游戏流量优先与自动识别（`#461`、`#464`）：** 在独立的 `inet omen_space` nftables 表中标记游戏流量（DSCP CS4 + `ctinfo`）；自动识别 Steam 游戏（`app-steam-app*`）以及 Heroic/Lutris/Hydra 中使用 Feral GameMode 的游戏，并提供无特权 `omen-cli game-run` 启动包装器。
-  - **按应用用量与限速（`#462`）：** 基于 `app.slice` systemd 单元实时统计每个桌面应用的速率并支持按方向设置带宽上限（`omen-cli system apps` / `app-limit`）。
-  - **Dual Force 双链路分流（`#463`）：** 基于 IPv4 策略路由将游戏连接分流至有线以太网、其余流量分流至 Wi-Fi，并具备 VPN、`rp_filter=1` 与规则/路由表冲突防护（`omen-cli system dual-force`）。
-- **修复 Primax `0461:4F03` `Reactive` / `Ripple` 按键常亮卡死（`#465`、`#385`、`#455`）：** 将 HID 报告分包间隔调整为 1 ms，在保留静止状态即时响应的同时维持连续输入 40 FPS 节拍，并在灯效淡出全黑 120 ms 后触发一次绕过缓存的整帧刷新，避免末包丢失导致按键持续点亮。
+完整历史变更请参阅 [CHANGELOG.md](../../CHANGELOG.md)。
 
 ---
 
 ## 文档与安全
 
-- **[更新日志（Changelog）](CHANGELOG.md)** · **[安全政策](SECURITY.md)**
-- **[架构图](docs/architecture.md)** · **[后端守护进程](docs/backend.md)** · **[内核驱动](docs/driver.md)** · **[图形界面](docs/gui.md)** · **[命令行工具](docs/cli.md)** · **[贡献指南](docs/CONTRIBUTING.md)**
+- **[更新日志（Changelog）](../../CHANGELOG.md)** · **[安全政策](../../SECURITY.md)**
+- **[架构图](../architecture.md)** · **[后端守护进程](../backend.md)** · **[内核驱动](../driver.md)** · **[图形界面](../gui.md)** · **[命令行工具](../cli.md)** · **[贡献指南](../CONTRIBUTING.md)**
 
 ---
 

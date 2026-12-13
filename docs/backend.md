@@ -18,8 +18,12 @@
 | `rgb/` (`mod.rs`, `hardware.rs`, `lamparray.rs`, `hid_per_key.rs`, `primax_map.rs`, `effects.rs`, `key_layout.rs`) & `desktop_rgb.rs` | 4-zone, 1-zone, lightbar, Desktop RGB, and HID per-key backends (Darfon, HP LampArray, SteelSeries, Primax `0xFF13` McuSDK2) with software animation & evdev reactive engines. |
 | `hotkey_monitor.rs` / `evdev_monitor.rs` | Cross-device evdev listeners for the OMEN key, Quick HUD hotkey (`~/.config/omenspace/settings.json`), and reactive/ripple RGB typing events. |
 | `sysmon/` (`mod.rs`, `interface.rs`, `gpu.rs`, `sensors.rs`, `stats.rs`, `network.rs`) | Non-waking, `D3cold`-safe telemetry collectors (CPU, NVML + passive PCI sysfs GPU specs, NVMe/SATA drives, battery health, chassis sensor, on-demand network throughput & ICMP latency/jitter). |
+| `security.rs` / `authz.rs` / `history.rs` | `org.hp.omen.Security` service: system security posture audit (Secure Boot, MOK module signing, TPM, kernel lockdown, CPU mitigations, BIOS/fwupd, LUKS, firewall), Polkit `everyday`/`sensitive` caller authorization, and 500-entry change history (`/var/lib/omen-space-daemon/history.json`). |
+| `privacy.rs` / `alerts.rs` | USB webcam authorization lock (`/etc/omen-space/privacy.json`), open `/dev/video*` process inspection, and opt-in USB BadUSB / new TCP listener alerts (`/etc/omen-space/alerts.json`). |
+| `auto_updater.rs` | OTA version checks (`stable`/`canary`), `fwupd` firmware lookups, and root-owned `/var/cache/omen-space/repo` update orchestration with `OMEN_EXPECTED_COMMIT` verification. |
 
 ## Security Boundaries
 
-- **D-Bus Policy (`data/org.hp.omen.conf`):** Restricts service ownership to `root` and method invocations to `root`, `omen-hw`, `wheel`, and `adm`.
+- **D-Bus Policy & Polkit (`data/org.hp.omen.conf`, `data/org.hp.omen.policy`):** Restricts bus ownership to `root`, scopes method invocations to `root`, `omen-hw`, `wheel`, and `adm`, and enforces Polkit authorization (`org.hp.omen.everyday` for active local sessions; `org.hp.omen.sensitive` administrator authentication for voltage/TCC, power limits, thermal protection, GPU MUX, keyboard fixes, settings import, camera re-enable, and updates).
+- **Root-Owned Updates:** In-app updates only execute a local checkout's `setup.sh` when the script, checkout, `.git/config`, `.git/hooks`, and every parent directory are root-owned and non-writable by others; otherwise they build from `/var/cache/omen-space/repo` (hooks disabled).
 - **Input Validation:** Numeric bounds and allowlists are enforced in Rust before any sysfs, MSR, or WMI write occurs.

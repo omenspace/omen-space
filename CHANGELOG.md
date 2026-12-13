@@ -8,7 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+---
+
+## [2.8.2] - 2026-12-13
+
 ### Added
+- **Verified boards & documentation (`boards.json`, `README.md`, `docs/`):**
+  - Added `8BC2` (Victus by HP Gaming Laptop 16-r0xxx, #481) and verified `878A` with WMI `0x2B` battery care enabled (#474) in `boards.json`.
+  - Moved translated READMEs (`README.tr.md`, `README.es.md`, `README.zh-CN.md`) under `docs/readme/`, trimmed historical release notes from READMEs, and updated `SECURITY.md` and `docs/`.
 - **Security tab, step 1: Security status (`omen-gui`, `omen-space-daemon`, `omen-cli`, #489):** A new **Security** sidebar tab lists, with a green / yellow / red badge, a one-line explanation and how to fix it: **Secure Boot** (EFI variable, Setup Mode), whether the OMEN Space modules (`hp-wmi`, `hp-omen-extra`) are **signed** (and, with Secure Boot on, whether the key is enrolled), **TPM**, **kernel lockdown**, **CPU vulnerability mitigations** (`/sys/devices/system/cpu/vulnerabilities`), **BIOS** version (and a newer known one), **firmware updates** from fwupd / LVFS, **disk encryption** (LUKS under `/`) and **firewall** (ufw, firewalld or an nftables input filter). New `org.hp.omen.Security` D-Bus interface (`GetStatus`, `CheckOnline`) and `omen-cli security status [--online] [--json]`. Read-only: it changes nothing on the system. Translated into EN / TR / ES / IT / ZH.
 - **Security tab, step 2: authorization levels with polkit (`omen-space-daemon`, packaging):** Methods that change something now check the caller through polkit (`data/org.hp.omen.policy`). **Everyday** actions (`org.hp.omen.everyday`: profiles, fans, lighting, battery care, Network Booster, app profiles) stay allowed for the active local session. **Sensitive** ones (`org.hp.omen.sensitive`: CPU voltage / TCC, power limits, thermal protection, GPU MUX, keyboard fixes, settings import, updates) ask for an administrator password, remembered for a few minutes. Root is always allowed. Without polkit, Everyday still works and Sensitive needs `sudo omen-cli`. The Security tab gets an **OMEN Space authorization** row. The systemd unit adds `ProtectHostname`, `RestrictRealtime`, `SystemCallArchitectures=native` and `RestrictAddressFamilies`.
 - **Security tab, step 3: change history (`omen-space-daemon`, `omen-gui`, `omen-cli`):** Every authorization decision is recorded: what was asked (`SetOffset`, with its arguments), by which user and program, when, and whether it was allowed or denied. Repeats from the same program within 10 s (a slider being dragged) are merged into one entry with a count. Kept to the last 500 entries in `/var/lib/omen-space-daemon/history.json`. Shown in a **Change history** list in the Security tab, via `omen-cli security history [-n N] [--json]` (new `Security.GetHistory`), and as the last 20 entries in the Debug Center dump.

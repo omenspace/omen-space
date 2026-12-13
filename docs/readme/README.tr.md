@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="images/omenspace.png" alt="OMEN Space Logosu" width="110" />
+  <img src="../../images/omenspace.png" alt="OMEN Space Logosu" width="110" />
 
   # OMEN Space
 
@@ -8,9 +8,9 @@
 
   <p>
     <a href="https://github.com/omenspace/omen-space/releases/latest">
-      <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.8.1-e11d48?style=flat-square" alt="Sürüm v2.8.1" />
+      <img src="https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.8.2-e11d48?style=flat-square" alt="Sürüm v2.8.2" />
     </a>
-    <a href="LICENSE">
+    <a href="../../LICENSE">
       <img src="https://img.shields.io/badge/Lisans-GPL--3.0-10b981?style=flat-square" alt="Lisans" />
     </a>
     <img src="https://img.shields.io/badge/Dil-Rust-f97316?style=flat-square" alt="Rust" />
@@ -18,11 +18,11 @@
   </p>
 
   <p>
-    <a href="README.md">English</a> · <b>Türkçe</b> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a>
+    <a href="../../README.md">English</a> · <b>Türkçe</b> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a>
   </p>
 
   <br />
-  <img src="images/perf.png" width="92%" alt="OMEN Space — Performans ve Sabit Telemetri Çubuğu" />
+  <img src="../../images/perf.png" width="92%" alt="OMEN Space — Performans ve Sabit Telemetri Çubuğu" />
 </div>
 
 ---
@@ -40,6 +40,7 @@
 | **RGB Stüdyosu** | 4 Bölgeli OMEN, Tek Bölgeli Victus, kasa Lightbar'ı, Desktop RGB ve tuş bazlı HID RGB (Darfon `0d62:54bf` / `0d62:30bf` + Primax `0xFF13` McuSDK2); daemon senkronlu önizleme, kayıtlı tuş önayarları, fiziksel lamba kalibrasyonu, otomatik işletim sistemi klavye düzeni algılama (`EN`/`DE`/`TR-Q`/`IT`/`ES`) ve düşük gecikmeli animasyonlar. |
 | **Hızlı Kontrol HUD (`Shift+F2`, özelleştirilebilir)** | Klavye kısayolları (`1–3`, `Q/W/E`), çoklu cihaz evdev kısayol desteği ve sistem tepsisi ile ana arayüzle anlık senkronize canlı telemetri çubuğuna sahip yerel Libadwaita yüzen katmanı. |
 | **Birleşik Ayar Merkezi** | Tek tıkla GitHub **Tam Sistem Dökümü**, OTA + `fwupd` (LVFS) güncelleme denetimi, çakışma algılama, Feral GameMode tetikleyicisi, tek dosyada ayar yedekleme/geri yükleme ve uygulama bazlı profiller içeren **Genel \| Güncellemeler \| Tanılama** sekmeleri. |
+| **Güvenlik ve Gizlilik** | Salt okunur sistem güvenliği denetimleri (Secure Boot, MOK modül imzalama, TPM, kernel lockdown, CPU açık azaltmaları, BIOS/fwupd, LUKS, güvenlik duvarı), aranabilir değişiklik geçmişine sahip bölünmüş Polkit (`everyday`/`sensitive`) yetkilendirmesi, 60 sn voltaj düşürme deneme koruması, USB kamera/mikrofon gizlilik kilidi, isteğe bağlı BadUSB / yeni TCP dinleyici uyarıları ve root sahipliğinde güncelleme doğrulaması. |
 
 ---
 
@@ -91,28 +92,28 @@ sudo ./setup.sh uninstall   # Daemon, arayüz ve DKMS modüllerini temiz şekild
 ## Arayüz Galerisi
 
 <p align="center">
-  <img src="images/monitor.png" width="49%" alt="Sistem İzleme" />
-  <img src="images/undervolt.png" width="49%" alt="Güç ve Pil" />
+  <img src="../../images/monitor.png" width="49%" alt="Sistem İzleme" />
+  <img src="../../images/undervolt.png" width="49%" alt="Güç ve Pil" />
 </p>
 <p align="center">
-  <img src="images/mux.png" width="49%" alt="Grafik Seçici (MUX)" />
-  <img src="images/keyboard.png" width="49%" alt="RGB Stüdyosu" />
+  <img src="../../images/mux.png" width="49%" alt="Grafik Seçici (MUX)" />
+  <img src="../../images/keyboard.png" width="49%" alt="RGB Stüdyosu" />
 </p>
 <p align="center">
-  <img src="images/appprofiles.png" width="49%" alt="Profil Yöneticisi" />
-  <img src="images/settings.png" width="49%" alt="Ayarlar Merkezi" />
+  <img src="../../images/appprofiles.png" width="49%" alt="Profil Yöneticisi" />
+  <img src="../../images/settings.png" width="49%" alt="Ayarlar Merkezi" />
 </p>
 
 <details>
 <summary><b>Diğer Görünümler (Hızlı Kontrol HUD, Güncellemeler, Tanılama ve Etkileşimli CLI)</b></summary>
 <br />
 <p align="center">
-  <img src="images/updater.png" width="49%" alt="Ayarlar — Güncellemeler" />
-  <img src="images/diagnostic.png" width="49%" alt="Ayarlar — Tanılama" />
+  <img src="../../images/updater.png" width="49%" alt="Ayarlar — Güncellemeler" />
+  <img src="../../images/diagnostic.png" width="49%" alt="Ayarlar — Tanılama" />
 </p>
 <p align="center">
-  <img src="images/overlay.png" width="46%" alt="OMEN Hızlı Kontrol HUD" />
-  <img src="images/cli.png" width="49%" alt="Etkileşimli CLI" />
+  <img src="../../images/overlay.png" width="46%" alt="OMEN Hızlı Kontrol HUD" />
+  <img src="../../images/cli.png" width="49%" alt="Etkileşimli CLI" />
 </p>
 </details>
 
@@ -131,31 +132,20 @@ sudo ./setup.sh uninstall   # Daemon, arayüz ve DKMS modüllerini temiz şekild
 
 ---
 
-## v2.8.1 Yenilikleri
+## v2.8.2 Yenilikleri
 
-- **Performans Başlığında Kompakt Güç Senkronizasyonu:** İki satırlı ayrı güç senkronizasyonu kutusu kaldırılarak **Performans Modları** başlığının yanına kompakt **Sistem PM** ve **Pil Eco** geçiş düğmeleri yerleştirildi; tam ipuçları ve `TLP` / `auto-cpufreq` algılaması korundu.
-- **Sistem İzleyici `Donanım | Ağ` Düzeni ve Ağ Kartları:** Üst başlıkta sekmeli **Donanım \| Ağ** geçişi, özet şeridinde canlı **Ağ** hızı hücresi, Network Booster kontrolleri için durum rozetli, kademeli açılan kontroller ve tek tıkla `omen-cli game-run` kopyalamalı 3 bağımsız kart ile yalnızca **Ağ** sekmesi açıkken çalışan `SysMon.WatchNetwork` ping ölçümü eklendi.
-- **RGB Stüdyosu Otomatik Klavye Düzeni Algılama:** Elle klavye düzeni seçici kaldırıldı; `KeyboardLayout::detect_system()` artık GNOME/GTK, KDE `kxkbrc`, COSMIC, Hyprland/Sway/labwc, `/etc/default/keyboard` / `vconsole.conf` ve saf X11 kaynaklarından aktif düzeni (`EN`, `DE`, `TR-Q`, `IT`, `ES`) otomatik algılar.
-- **Hibrit dGPU `D3cold` Uyandırma Koruması ve Bağımlılık Güncellemeleri (`#468`–`#473`):** `omen-gui` / `omen-overlay` hibrit kurulumlarda `GSK_RENDERER=gl` varsayılanını uygular; `omen-space-daemon` ise `D3cold` uykusundaki dGPU'yu uyandırmamak için sysfs `runtime_status` / askıdaki DRM korumaları ve pasif PCI/hwmon GPU okumaları kullanır (`zbus 5.19`, `evdev 0.13.2`, güncellenen `PKGBUILD` ve `flake.nix`).
+- **Güvenlik ve Gizlilik Paketi (`#489`, Adım 1–7):** Yeni **Güvenlik** sekmesi (`org.hp.omen.Security`, `omen-cli security`), Polkit `everyday`/`sensitive` yetkilendirmesi, 500 kayıtlık değişiklik geçmişi, 60 sn voltaj düşürme deneme koruması, USB kamera ve mikrofon gizlilik denetimleri, isteğe bağlı BadUSB / TCP dinleyici uyarıları ve root sahipliğindeki `/var/cache/omen-space/repo` güncelleme doğrulaması eklendi.
+- **İzleme, GPU ve Ağ Düzeltmeleri:** CPU (`#479`) ve GPU için **Frekans** telemetrisi eklendi; harici monitör bağlıyken uyanık kalan dGPU sensörleri doğru okunuyor; `8C58` GPU cTGP/PPAB artışı düzeltildi (`#486`); normal yeniden başlatmalarda undervolt sıfırlanması giderildi; WireGuard/Proton VPN yönlendirme tabloları için Dual Force uyumluluğu ve Network Booster `waiting_for_network` durumu iyileştirildi.
+- **Doğrulanmış Kartlar ve Organizasyon Taşınması:** Proje `omenspace` GitHub organizasyonuna taşındı; `8BC2` (`Victus 16-r0xxx`, `#481`) doğrulandı ve `878A` (`#474`) için WMI pil koruma desteği etkinleştirildi.
 
----
-
-## Önceki Sürüm: v2.8.0
-
-- **Linux Network Booster Paketi (`#458`–`#464`, isteğe bağlı, [@EttoreCSenatore](https://github.com/EttoreCSenatore) katkısıyla):**
-  - **Ağ İzleyici ve Grafikler (`#459`):** Fiziksel bağdaştırıcılar, canlı indirme/yükleme hızları, istek üzerine ağ geçidi ve internet (`1.1.1.1`) gecikme/jitter/kayıp ölçümü (`SysMon.WatchNetwork`), 3 dakikalık Cairo geçmiş grafikleri ve `omen-cli system network`.
-  - **Yük Altında Gecikmeyi Azalt (`#460`):** `diffserv4` destekli CAKE + IFB (`omen-ifb0`) bufferbloat önleyici trafik şekillendirme, mevcut özel qdisc koruması ve otomatik geri alma/temizlik (`org.hp.omen.Network`, `omen-cli system lag-reduction`).
-  - **Oyun Trafiği Önceliği ve Otomatik Algılama (`#461`, `#464`):** İzole `inet omen_space` nftables tablosuyla oyun trafiğini (DSCP CS4 + `ctinfo`) öne alır; Steam oyunlarını (`app-steam-app*`) ve Heroic/Lutris/Hydra üzerinden Feral GameMode oyunlarını otomatik algılar, diğerleri için yetkisiz `omen-cli game-run` sarmalayıcısı sunar.
-  - **Uygulama Başına Kullanım ve Bant Genişliği Sınırları (`#462`):** `app.slice` systemd birimleriyle uygulama bazlı canlı hız takibi ve yön başına hız sınırı koyma (`omen-cli system apps` / `app-limit`).
-  - **Dual Force (`#463`):** Oyun bağlantılarını Ethernet, diğer tüm trafiği Wi-Fi üzerinden yönlendiren IPv4 politika yönlendirmesi; VPN, `rp_filter=1` ve kural/tablo çakışma korumalı (`omen-cli system dual-force`).
-- **Primax `0461:4F03` Reactive / Ripple Takılı Kalma Düzeltmesi (`#465`, `#385`, `#455`):** 1 ms HID paket aralığı, boştan anında uyanmayla birlikte hızlı yazarken 40 FPS kare zamanlaması ve sönme sonrası takılı tuş kalmaması için 120 ms önbelleksiz yenileme eklendi.
+Tüm sürüm geçmişi için [CHANGELOG.md](../../CHANGELOG.md) dosyasına bakın.
 
 ---
 
 ## Belgelendirme ve Güvenlik
 
-- **[Değişiklik Günlüğü (Changelog)](CHANGELOG.md)** · **[Güvenlik Politikası](SECURITY.md)**
-- **[Mimari Haritası](docs/architecture.md)** · **[Arka Uç Daemon](docs/backend.md)** · **[Çekirdek Sürücüsü](docs/driver.md)** · **[Arayüz](docs/gui.md)** · **[CLI](docs/cli.md)** · **[Katkıda Bulunma](docs/CONTRIBUTING.md)**
+- **[Değişiklik Günlüğü (Changelog)](../../CHANGELOG.md)** · **[Güvenlik Politikası](../../SECURITY.md)**
+- **[Mimari Haritası](../architecture.md)** · **[Arka Uç Daemon](../backend.md)** · **[Çekirdek Sürücüsü](../driver.md)** · **[Arayüz](../gui.md)** · **[CLI](../cli.md)** · **[Katkıda Bulunma](../CONTRIBUTING.md)**
 
 ---
 

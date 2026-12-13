@@ -296,13 +296,13 @@
             "supports_undervolt": true,
             "supports_tcc_offset": true,
             "supports_power_limits": true,
-            "supports_battery_care": false,
+            "supports_battery_care": true,
             "pl1_min_w": 15,
             "pl1_max_w": 75,
             "pl2_min_w": 25,
             "pl2_max_w": 110,
             "linux_assessment": null,
-            "notes": "Owner diagnostics 2026-11-12 - OMEN Laptop 15-ek0xxx / ProductId 878A, i7-10750H + RTX 2070 Super Max-Q, BIOS F.20. hp-wmi blocks manual fan writes on this board (no pwm1 node): only firmware auto and max boost exist, so fan curves are unavailable. fan1_input/fan2_input RPM readback works and matches EC 0xB0-0xB3. Lightbar WMI queries 0x0A/0x0B return error 3 (no light bar); win_lock unsupported; no charge_control_end_threshold node. Four-zone keyboard RGB works via hp-omen-extra."
+            "notes": "Verified (#474, #368, #407) - OMEN Laptop 15-ek0xxx / ProductId 878A (i7-10750H + RTX 2070 Super Max-Q, BIOS F.20). platform_profile, fan1_input/fan2_input RPM readback, Max fan boost restore, WMI 0x2B battery charge limiter (with auto fallback when firmware rejects hold), RAPL PL1/PL2, TCC, Dynamic Boost gpu_ppab, and 4-zone RGB via hp-omen-extra verified; manual fan curves unavailable (no pwm1 node) and win_lock/lightbar unsupported."
         },
         {
             "product_id": "88D2",
@@ -3234,6 +3234,44 @@
             "notes": "Victus 16-r0xxx (8BBE) — Fixes #289 missing model entry."
         },
         {
+            "product_id": "8BC2",
+            "model_name": "Victus by HP Gaming Laptop 16-r0xxx (8BC2)",
+            "model_year": 2023,
+            "family": "Victus16",
+            "supports_fan_control_wmi": true,
+            "supports_fan_control_ec": false,
+            "supports_fan_curves": true,
+            "supports_independent_fan_curves": true,
+            "supports_rpm_readback": true,
+            "fan_zone_count": 2,
+            "max_fan_speed_percent": 100,
+            "min_fan_speed_percent": 0,
+            "supports_performance_modes": true,
+            "performance_modes": [
+                "Default",
+                "Performance",
+                "Cool"
+            ],
+            "allow_decoupled_wmi_thermal_policy_fallback": false,
+            "has_mux_switch": true,
+            "supports_gpu_power_boost": true,
+            "supports_advanced_optimus": false,
+            "has_keyboard_backlight": true,
+            "has_four_zone_rgb": true,
+            "has_per_key_rgb": false,
+            "has_light_bar": true,
+            "supports_undervolt": false,
+            "supports_tcc_offset": true,
+            "supports_power_limits": true,
+            "supports_battery_care": true,
+            "pl1_min_w": 25,
+            "pl1_max_w": 140,
+            "pl2_min_w": 45,
+            "pl2_max_w": 157,
+            "linux_assessment": null,
+            "notes": "Verified in Issue #481 — Victus by HP Gaming Laptop 16-r0xxx (8BC2, Intel Core i7-13700HX + RTX 4060, BIOS F.31). Dual-fan WMI RPM/PWM curves, platform_profile, GPU MUX, GPU boost (gpu_tgp/gpu_ppab), 4-zone keyboard RGB + lightbar, and battery care confirmed."
+        },
+        {
             "product_id": "8BD5",
             "model_name": "Victus by HP Gaming Laptop 16-s0xxx (8BD5)",
             "model_year": 2023,
@@ -4131,7 +4169,9 @@
         "8EDF",
         "8D07",
         "88F7",
-        "8F21"
+        "8F21",
+        "878A",
+        "8BC2"
     ],
     "wmaa_abort_prone_boards": [
         "8C75",

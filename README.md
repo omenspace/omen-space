@@ -8,7 +8,7 @@
 
   <p>
     <a href="https://github.com/omenspace/omen-space/releases/latest">
-      <img src="https://img.shields.io/badge/Release-v2.8.1-e11d48?style=flat-square" alt="Release v2.8.1" />
+      <img src="https://img.shields.io/badge/Release-v2.8.2-e11d48?style=flat-square" alt="Release v2.8.2" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0-10b981?style=flat-square" alt="License" />
@@ -18,7 +18,7 @@
   </p>
 
   <p>
-    <b>English</b> · <a href="README.tr.md">Türkçe</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a>
+    <b>English</b> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.zh-CN.md">简体中文</a>
   </p>
 
   <br />
@@ -40,6 +40,7 @@
 | **RGB Studio** | 4-Zone OMEN, Single-Zone Victus, chassis Lightbar, Desktop RGB, and HID Per-Key RGB (Darfon `0d62:54bf` / `0d62:30bf` + Primax `0xFF13` McuSDK2) with daemon-hydrated preview, named per-key colour presets, physical lamp calibration, automatic OS keyboard layout detection (`EN`/`DE`/`TR-Q`/`IT`/`ES`), and low-latency animations. |
 | **Quick Control HUD (`Shift+F2`, configurable)** | Native Libadwaita floating overlay with keyboard shortcuts (`1–3`, `Q/W/E`), cross-device evdev hotkey support, and a live telemetry bar synchronized with the system tray and main GUI. |
 | **Unified Settings Hub** | Clean **General \| Updates \| Diagnostics** segmented hub with one-click GitHub **Full System Dump**, OTA + `fwupd` (LVFS) update checks, conflict detection, and per-app profiles. |
+| **Security & Privacy** | Read-only system security posture checks (Secure Boot, MOK module signing, TPM, kernel lockdown, CPU mitigations, BIOS/fwupd, LUKS, firewall), split Polkit (`everyday`/`sensitive`) authorization with searchable change history, 60 s undervolt trial safety rails, USB webcam & microphone privacy lock, opt-in USB BadUSB / new TCP listener alerts, and root-owned in-app updates. |
 
 ---
 
@@ -131,44 +132,13 @@ sudo ./setup.sh uninstall   # Remove daemon, UI, and DKMS modules cleanly
 
 ---
 
-## What's New in v2.8.1
+## What's New in v2.8.2
 
-- **Compact Performance Header Power Sync:** Replaced the stacked two-row power-sync `PreferencesGroup` with compact **System PM** and **Battery Eco** toggle pills inline with the **Performance Modes** heading, keeping full tooltips and automatic `TLP` / `auto-cpufreq` conflict handling.
-- **System Monitor `Hardware | Network` Split & Network Console:** Added a segmented **Hardware \| Network** header switcher, a live **Network** throughput cell in the top summary strip, progressive disclosure + status badges + one-click `omen-cli game-run` copy with toast feedback across 3 standalone Network cards, and `net_tab_box`-mapped gating for `SysMon.WatchNetwork` ICMP pings.
-- **RGB Studio Automatic Keyboard Layout Detection:** Removed the manual layout dropdown; `KeyboardLayout::detect_system()` detects `EN`, `DE`, `TR-Q`, `IT`, or `ES` automatically from GNOME/GTK, KDE `kxkbrc`, COSMIC, Hyprland/Sway/labwc, `/etc/default/keyboard` / `vconsole.conf`, and pure X11 sessions.
-- **Hybrid dGPU `D3cold` Wakeup Protection & Dependency Updates (`#468`–`#473`):** `omen-gui` and `omen-overlay` default `GSK_RENDERER=gl` on hybrid-graphics setups, while `omen-space-daemon` guards against waking sleeping dGPUs (`runtime_status` / suspended DRM checks and passive PCI/hwmon GPU metadata), alongside `zbus 5.19.0`, `evdev 0.13.2`, and updated `PKGBUILD` / `flake.nix`.
+- **Security & Privacy Suite (`#489`, Steps 1–7):** Added the new **Security** sidebar tab (`org.hp.omen.Security`, `omen-cli security`), Polkit `everyday`/`sensitive` authorization, 500-entry change history, 60 s undervolt trial safety rails, USB camera + microphone privacy controls, opt-in BadUSB / TCP listener alerts, and root-owned `/var/cache/omen-space/repo` update verification.
+- **Monitoring, GPU & Network Fixes:** Added **Freq** telemetry for CPU (`#479`) and GPU, sampled dGPU sensors cleanly while an external monitor keeps it awake, fixed `8C58` GPU cTGP/PPAB boost (`#486`), prevented undervolt reset across normal reboots, improved Dual Force detection for WireGuard/Proton VPN routing tables, and added `waiting_for_network` handling in Network Booster.
+- **Verified Boards & Org Migration:** Moved upstream to the `omenspace` GitHub organization, added verified Victus 16-r0xxx `8BC2` (`#481`) and enabled WMI battery care verification on `878A` (`#474`).
 
----
-
-## Previously in v2.8.0
-
-- **Linux Network Booster Suite (`#458`–`#464`, opt-in, contributed by [@EttoreCSenatore](https://github.com/EttoreCSenatore)):**
-  - **Network Monitor & Graphs (`#459`):** Physical adapters, live throughput, on-demand ICMP gateway/internet (`1.1.1.1`) latency/jitter/loss (`SysMon.WatchNetwork`), 3-minute Cairo history charts, and `omen-cli system network`.
-  - **Reduce Lag Under Load (`#460`):** Opt-in CAKE + IFB (`omen-ifb0`) anti-bufferbloat shaping with `diffserv4`, custom-qdisc protection, and automatic rollback/cleanup (`org.hp.omen.Network`, `omen-cli system lag-reduction`).
-  - **Game Traffic Priority & Automatic Detection (`#461`, `#464`):** Prioritises game traffic (DSCP CS4 + `ctinfo`) in an isolated `inet omen_space` nftables table; automatically detects Steam games (`app-steam-app*`) and Feral GameMode games from Heroic/Lutris/Hydra, plus an unprivileged `omen-cli game-run` wrapper fallback.
-  - **Per-App Usage & Bandwidth Limits (`#462`):** Live per-app rates via `app.slice` systemd units with configurable per-direction bandwidth caps (`omen-cli system apps` / `app-limit`).
-  - **Dual Force (`#463`):** IPv4 policy routing sending game connections over Ethernet and all other traffic over Wi-Fi, with VPN, `rp_filter=1`, and rule/table conflict safeguards (`omen-cli system dual-force`).
-- **Primax `0461:4F03` Reactive / Ripple Stuck-Key Fix (`#465`, `#385`, `#455`):** 1 ms HID chunk pacing, 40 FPS active typing pacing with instant wake from idle, and a 120 ms post-fade cache-bypassing settle refresh so faded keys never stay stuck lit.
-
----
-
-## Previously in v2.7.0
-
-- **Standard `/sys/class/leds` Driver Migration & Follow-ups (`#419`, `#442`, `#443`):** Migrates `hp-omen-extra` keyboard & lightbar RGB to `led-class-multicolor` (`hp::kbd_backlight`, `hp::kbd_zoned_backlight-{left,center,right,wasd}`, `hp::lightbar-0..3`) with 12 ms batched WMI flushes, restores KDE/GNOME keyboard brightness slider sync via `omen::kbd_backlight`, keeps 40 ms animation cadence, fixes per-key OMEN MAX (`8D88`/`8D42`/`8E9A`) lightbar routing, and updates `8D41` per-key HID driver gating (`#451`).
-- **Italian (`Italiano (IT)`) Localization & IT Keyboard Layout (`#454`):** Full `omen-gui` and `omen-overlay` Italian translations plus an `IT` physical keyboard layout in RGB Studio (contributed by [@has2903](https://github.com/has2903)).
-- **Interactive Custom Fan Curve Editing (`#456`):** Double-click to add points (2–16), right-click to remove points, and drag points horizontally & vertically between neighbours in both the Performance page and custom preset editor (contributed by [@has2903](https://github.com/has2903)).
-- **Channel-Aware Updater (`#447`, `#449`):** Separates `stable` (published release tags) and `canary` (`main` commits) update channels cleanly in `setup.sh`, `install.sh`, `omen-gui`, and `omen-space-daemon`, fetching from upstream rather than user forks and preserving local contributor tags.
-- **RGB, dGPU Power, Hotkey, Icon & Board Fixes (`#444`, `#445`, `#446`, `#448`, `#450`, `#452`, `#453`):** Refreshes static per-key `LampArray` colours every 1 s (`Fn` safety), fixes GUI crash when editing RGB while Off and preserves boot backlight state across desktop off, skips NVML polling when no clients are connected so dGPUs stay in `D3cold`, ignores Bluetooth AVRCP `KEY_PLAYCD` (`200`) on media devices, adds KDE/Breeze `Adwaita` icon fallback + replaces invalid icon names, relabels the Lightbar switch, and verifies OMEN 16 `8A4D`.
-
----
-
-## Previously in v2.6.4
-
-- **0 W CPU PL1/PL2 & 400 MHz Collapse Prevention & Auto-Recovery (`#435`, `#439`):** Excludes `8D40`, `8D3F`, `8EDF`, and `8F21` (alongside `8D2F`/`8EDD`/`8EEC`/`8EEF`) from firmware `0x29 / 0x00` default PL resets, removes `0x29 / 0x00` from boot init and the 90 s fan keep-alive, adds automatic Intel MSR `0x610` (`MSR_PKG_POWER_LIMIT`) 0 W collapse recovery + `disable_pl_default_actualization` latch, adds continuous daemon MSR & MMIO (`intel-rapl:0` / `intel-rapl-mmio:0`) recovery, and aligns `SetPowerLimits` live-bound parity with GUI/CLI error reporting.
-- **Device-Aware Undervolt, `PL1`/`PL2` & `TCC Offset` Slider Bounds (`#437`):** Populates `pl1_min_w`..`pl2_max_w` across all 105 board profiles (`boards.json`) and dynamically adapts GUI/daemon slider bounds and enforcement from board traits, CPU SKU, and live `intel-rapl` / `TCC Offset` / `k10temp` telemetry with interactive `PL1 <= PL2` coupling.
-- **Simplified Chinese (`简体中文 (ZH)`) Localization (`#436`) & 4-Language READMEs (`#438`):** Full `omen-gui` & `omen-overlay` translations contributed by [@Lusty1455](https://github.com/Lusty1455), alongside synchronized **English / Türkçe / Español / 简体中文** README documentation.
-- **Verified HyperX OMEN 16-ap1xxx (`8F21`, `#430`) & `8D40` Updates:** Adds `8F21` (`driver/hp-wmi.c` + `boards.json`) with `platform_profile`, Dynamic Boost (`gpu_tgp`/`gpu_ppab`), dual-fan WMI, MUX, and 4-zone RGB support, and updates `8D40` MUX/RGB/`F.14` BIOS metadata.
-- **`/sys/class/leds` Keyboard Backend (`#419`, `#431`), Battery Time Remaining, GUI Toasts (`#432`) & CLI RGB Fixes (`#433`):** Adds `led-class-multicolor` keyboard support with automatic `uleds` yield, smoothed `time_to_empty_min` / `time_to_full_min` battery estimates, `adw::ToastOverlay` + Pango fixes in `omen-gui`, and optional/preserved flags in `omen-cli rgb set-global` & `fetch`.
+For the full version history, see [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

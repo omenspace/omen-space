@@ -21,6 +21,12 @@ omen-cli system import-settings ~/omen-backup.json
 # Launch an unprivileged game wrapped for Game Priority & app profiles
 omen-cli game-run %command%
 
+# Security posture, change history, privacy & alerts
+omen-cli security status [--online] [--json]
+omen-cli security history [-n N] [--json]
+omen-cli security camera [on|off|status]
+omen-cli security alerts [--usb on|off] [--listening on|off]
+
 # Check upstream updates
 omen-cli system check-update
 
