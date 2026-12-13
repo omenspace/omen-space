@@ -545,6 +545,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("kb_sel_all", "Tümü"),
     ("kb_effect_label", "Efekt:"),
     ("kb_layout_label", "Düzen:"),
+    ("kb_layout_auto", "Otomatik"),
     ("kb_layout_tooltip", "Klavye tuş etiketleri"),
     ("kb_color_label", "Renk:"),
     ("kb_hw_effects", "Donanım / Fn efektleri"),

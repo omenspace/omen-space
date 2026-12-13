@@ -482,8 +482,8 @@ pub enum KeyboardLayout {
     Es,
 }
 
-#[cfg(test)]
 impl KeyboardLayout {
+    /// Short label shown in the keycap-layout picker.
     pub const LABELS: [&'static str; 5] = ["EN", "DE", "TR-Q", "IT", "ES"];
 
     pub fn code(self) -> &'static str {

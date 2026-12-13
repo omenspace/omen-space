@@ -544,6 +544,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("kb_sel_all", "All"),
     ("kb_effect_label", "Effect:"),
     ("kb_layout_label", "Layout:"),
+    ("kb_layout_auto", "Auto"),
     ("kb_layout_tooltip", "Keyboard key labels"),
     ("kb_color_label", "Color:"),
     ("kb_hw_effects", "Hardware / Fn effects"),

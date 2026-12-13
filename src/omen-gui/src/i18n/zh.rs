@@ -543,6 +543,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("kb_sel_all", "全选"),
     ("kb_effect_label", "灯效："),
     ("kb_layout_label", "键盘布局："),
+    ("kb_layout_auto", "自动"),
     ("kb_layout_tooltip", "键盘键帽字符布局"),
     ("kb_color_label", "颜色："),
     ("kb_hw_effects", "硬件 / Fn 快捷键灯效"),
