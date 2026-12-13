@@ -31,8 +31,10 @@ class UpdateSafety(unittest.TestCase):
         git(self.work, "add", ".")
         git(self.work, "commit", "-m", "fixture base")
         git(self.work, "push", "origin", "main")
-        self.function = re.search(r"(?ms)^prepare_update_repo\(\) \{.*?^\}",
-                                  (ROOT / "setup.sh").read_text()).group(0)
+        setup_text = (ROOT / "setup.sh").read_text()
+        verify_fn = re.search(r"(?ms)^verify_expected_commit\(\) \{.*?^\}", setup_text)
+        prep_fn = re.search(r"(?ms)^prepare_update_repo\(\) \{.*?^\}", setup_text).group(0)
+        self.function = ((verify_fn.group(0) + "\n") if verify_fn else "") + prep_fn
 
     def tearDown(self):
         self.tmp.cleanup()
