@@ -26,6 +26,111 @@ pub struct AppUpdateInfo {
 
 pub struct AutoUpdateService;
 
+// ── Security tab step 7: where updates are built from ───────────────────────
+
+/// Root-owned copy updates are built from when the configured checkout isn't
+/// root-only (e.g. a user's clone in /home).
+pub const CACHE_REPO: &str = "/var/cache/omen-space/repo";
+pub const OFFICIAL_REPO_URL: &str = "https://github.com/yunusemreyl/omen-space.git";
+
+/// The update runs `setup.sh` as root. These must not be changeable by
+/// anyone but root, or any program running as that user could get root at
+/// the next update.
+fn sensitive_paths(repo: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut v: Vec<std::path::PathBuf> = repo.ancestors().map(|p| p.to_path_buf()).collect();
+    v.reverse();
+    for rel in ["setup.sh", ".git", ".git/config", ".git/hooks"] {
+        v.push(repo.join(rel));
+    }
+    v
+}
+
+/// First (path, uid, mode) that someone other than root could change.
+/// Missing entries (e.g. no .git/hooks) are fine.
+pub(crate) fn trust_issue(entries: &[(std::path::PathBuf, Option<(u32, u32)>)]) -> Option<String> {
+    for (p, meta) in entries {
+        let Some((uid, mode)) = meta else { continue };
+        if *uid != 0 {
+            return Some(format!("{} is owned by uid {uid}", p.display()));
+        }
+        // Group/other writable (sticky dirs like /tmp don't protect a subtree
+        // from its owner, so they don't count as safe either).
+        if mode & 0o022 != 0 {
+            return Some(format!("{} is writable by other users", p.display()));
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+fn stat_entries(repo: &std::path::Path) -> Vec<(std::path::PathBuf, Option<(u32, u32)>)> {
+    use std::os::unix::fs::MetadataExt;
+    sensitive_paths(repo)
+        .into_iter()
+        .map(|p| {
+            let m = std::fs::symlink_metadata(&p)
+                .ok()
+                .map(|m| (m.uid(), m.mode()));
+            (p, m)
+        })
+        .collect()
+}
+
+/// Where the next update would be built from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UpdateSource {
+    /// Configured checkout (`/etc/omen-space/repo_path`), if any.
+    pub configured: Option<String>,
+    /// Why the configured checkout isn't used, if it isn't.
+    pub untrusted_reason: Option<String>,
+    /// The directory whose setup.sh will run.
+    pub path: String,
+}
+
+pub fn update_source() -> UpdateSource {
+    let configured = std::fs::read_to_string("/etc/omen-space/repo_path")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && std::path::Path::new(s).join("setup.sh").exists());
+    let reason = match &configured {
+        Some(c) => trust_issue(&stat_entries(std::path::Path::new(c))),
+        None => Some("no checkout configured".to_string()),
+    };
+    let path = match (&configured, &reason) {
+        (Some(c), None) => c.clone(),
+        _ => CACHE_REPO.to_string(),
+    };
+    UpdateSource {
+        configured,
+        untrusted_reason: reason,
+        path,
+    }
+}
+
+/// Shell run (as root, in the transient updater unit) to update from the
+/// root-owned copy. A fixed string compiled into the daemon: nothing in it
+/// comes from a user-writable file. `OMEN_EXPECTED_COMMIT` is checked by
+/// setup.sh after fetching.
+pub(crate) fn cache_update_script() -> String {
+    format!(
+        r#"set -eu
+umask 022
+C={cache}
+mkdir -p "$(dirname "$C")"
+chmod 755 "$(dirname "$C")"
+if [ ! -d "$C/.git" ]; then
+    rm -rf "$C"
+    git -c core.hooksPath=/dev/null clone --depth 1 {url} "$C"
+fi
+owner=$(stat -c %u "$C")
+[ "$owner" = 0 ] || {{ echo "ERROR: $C is not owned by root; refusing to update from it." >&2; exit 1; }}
+exec bash "$C/setup.sh" update --non-interactive
+"#,
+        cache = CACHE_REPO,
+        url = OFFICIAL_REPO_URL
+    )
+}
+
 impl AutoUpdateService {
     pub fn resolve_update_channel() -> String {
         if let Ok(text) = std::fs::read_to_string("/etc/omen-space/build_info.json") {
@@ -170,15 +275,43 @@ impl AutoUpdateService {
         )
         .await;
 
-        // Locate setup.sh from configured repo_path, cache, or /usr/share/omen-space/setup.sh
-        let mut setup_script = "/usr/share/omen-space/setup.sh".to_string();
-        if let Ok(repo_path) = std::fs::read_to_string("/etc/omen-space/repo_path") {
-            let trimmed = repo_path.trim();
-            let candidate = format!("{}/setup.sh", trimmed);
-            if !trimmed.is_empty() && std::path::Path::new(&candidate).exists() {
-                setup_script = candidate;
+        // Security tab step 7: only run a setup.sh nobody but root can change.
+        // A user-owned checkout (the usual `git clone` in /home) is not used;
+        // the update is built from a root-owned copy of upstream instead.
+        let source = update_source();
+        let script = if source.untrusted_reason.is_none() {
+            format!(
+                "exec bash '{}/setup.sh' update --non-interactive",
+                source.path.replace('\'', "'\\''")
+            )
+        } else {
+            if let (Some(c), Some(r)) = (&source.configured, &source.untrusted_reason) {
+                info!("Updater: not using {c} ({r}); building from {CACHE_REPO}");
             }
-        }
+            cache_update_script()
+        };
+        // Canary: the build must contain the commit GitHub reported.
+        let expected = if update_channel == "canary" && info.latest_commit != "unknown" {
+            fetch_latest_full_sha().await.unwrap_or_default()
+        } else {
+            String::new()
+        };
+        crate::history::record(
+            "ApplyAppUpdate",
+            "update OMEN Space",
+            "sensitive",
+            &format!(
+                "source={:?} expected_commit={:?}",
+                source.path,
+                if expected.is_empty() { "-" } else { &expected }
+            ),
+            &crate::authz::Caller {
+                uid: Some(0),
+                process: "omen-space-daemon".into(),
+                ..Default::default()
+            },
+            "started",
+        );
 
         // Launch inside a transient systemd unit so `systemctl stop omen-space-daemon.service`
         // during `do_install` does NOT terminate the update process itself!
@@ -196,6 +329,7 @@ impl AutoUpdateService {
                 .await;
 
             let channel_arg = format!("--setenv=OMEN_UPDATE_CHANNEL={update_channel}");
+            let expected_arg = format!("--setenv=OMEN_EXPECTED_COMMIT={expected}");
             let spawn_res = tokio::process::Command::new("systemd-run")
                 .args([
                     "--unit=omen-space-updater",
@@ -203,11 +337,11 @@ impl AutoUpdateService {
                     "--collect",
                     "--setenv=OMEN_NONINTERACTIVE=1",
                     &channel_arg,
+                    &expected_arg,
                     "/usr/bin/env",
                     "bash",
-                    &setup_script,
-                    "update",
-                    "--non-interactive",
+                    "-c",
+                    &script,
                 ])
                 .output()
                 .await;
@@ -228,13 +362,12 @@ impl AutoUpdateService {
         warn!("systemd-run unavailable or failed; spawning detached updater process...");
         let log_file = "/var/log/omen-space-update.log";
         let detached_cmd = format!(
-            "nohup env OMEN_NONINTERACTIVE=1 OMEN_UPDATE_CHANNEL={} bash '{}' update --non-interactive > '{}' 2>&1 &",
-            update_channel,
-            setup_script.replace('\'', "'\\''"),
-            log_file
+            "nohup env OMEN_NONINTERACTIVE=1 OMEN_UPDATE_CHANNEL={} OMEN_EXPECTED_COMMIT={} bash -c \"$OMEN_UPDATE_SCRIPT\" > '{}' 2>&1 &",
+            update_channel, expected, log_file
         );
         let res = tokio::process::Command::new("bash")
             .args(["-c", &detached_cmd])
+            .env("OMEN_UPDATE_SCRIPT", &script)
             .status()
             .await;
 
@@ -253,6 +386,19 @@ impl AutoUpdateService {
             .to_string(),
         }
     }
+}
+
+/// Full SHA of upstream main, as GitHub reports it.
+async fn fetch_latest_full_sha() -> Option<String> {
+    let url = format!(
+        "https://api.github.com/repos/{}/commits?sha=main&per_page=1",
+        REPO_OWNER_NAME
+    );
+    let json = curl_get(&url).await?;
+    omen_types::parse_commit_metadata(&json)
+        .ok()
+        .map(|(sha, _)| sha)
+        .filter(|s| s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()))
 }
 
 async fn curl_get(url: &str) -> Option<String> {
@@ -469,6 +615,46 @@ async fn fetch_github_update_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trust_rules() {
+        use std::path::PathBuf;
+        let e = |p: &str, m: Option<(u32, u32)>| (PathBuf::from(p), m);
+        let root_ok = [
+            e("/", Some((0, 0o40755))),
+            e("/var/cache/omen-space/repo", Some((0, 0o40755))),
+            e("/var/cache/omen-space/repo/setup.sh", Some((0, 0o100755))),
+            e("/var/cache/omen-space/repo/.git/hooks", None),
+        ];
+        assert_eq!(trust_issue(&root_ok), None);
+        let home = [
+            e("/", Some((0, 0o40755))),
+            e("/home/u", Some((1000, 0o40700))),
+            e("/home/u/omen-space/setup.sh", Some((1000, 0o100755))),
+        ];
+        assert!(trust_issue(&home).unwrap().contains("uid 1000"));
+        let tmp = [e("/tmp", Some((0, 0o41777)))];
+        assert!(trust_issue(&tmp).unwrap().contains("writable"));
+    }
+
+    #[test]
+    fn sensitive_paths_cover_ancestors_and_git() {
+        let v = sensitive_paths(std::path::Path::new("/home/u/omen-space"));
+        let s: Vec<String> = v.iter().map(|p| p.display().to_string()).collect();
+        assert_eq!(s[0], "/");
+        assert!(s.contains(&"/home/u".to_string()));
+        assert!(s.contains(&"/home/u/omen-space/setup.sh".to_string()));
+        assert!(s.contains(&"/home/u/omen-space/.git/config".to_string()));
+    }
+
+    #[test]
+    fn cache_script_is_fixed() {
+        let s = cache_update_script();
+        assert!(s.contains(CACHE_REPO));
+        assert!(s.contains(OFFICIAL_REPO_URL));
+        assert!(s.contains("core.hooksPath=/dev/null"));
+        assert!(!s.contains("repo_path"));
+    }
 
     #[test]
     fn test_is_newer_semver() {

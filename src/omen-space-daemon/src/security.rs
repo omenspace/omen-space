@@ -593,6 +593,26 @@ fn check_undervolt() -> SecurityCheck {
     ))
 }
 
+// ── Update source (step 7) ───────────────────────────────────────────────────
+
+pub(crate) fn updates_check(src: &crate::auto_updater::UpdateSource) -> SecurityCheck {
+    let mut details = vec![format!("Updates are built from {}", src.path)];
+    match (&src.configured, &src.untrusted_reason) {
+        (Some(c), None) => {
+            details[0] = format!("Updates are built from {c}, which only root can change");
+            check("updates", SecurityLevel::Ok, "Root-owned source", details)
+        }
+        (Some(c), Some(r)) => {
+            details.push(format!("Not {c}: {r}"));
+            details.push(
+                "Fetched code must contain the commit GitHub reports before it's built".into(),
+            );
+            check("updates", SecurityLevel::Ok, "Root-owned copy", details)
+        }
+        (None, _) => check("updates", SecurityLevel::Ok, "Root-owned copy", details),
+    }
+}
+
 /// Local checks, in display order (`firmware` is inserted from the cache).
 fn local_checks(root: &Path) -> Vec<SecurityCheck> {
     let sb = check_secure_boot(root);
@@ -611,6 +631,7 @@ fn local_checks(root: &Path) -> Vec<SecurityCheck> {
         check_disk_encryption(),
         check_firewall(),
         check_undervolt(),
+        updates_check(&crate::auto_updater::update_source()),
     ]
 }
 
@@ -903,6 +924,25 @@ mod tests {
         assert_eq!(authorization_check(true, true).level, SecurityLevel::Ok);
         assert_eq!(authorization_check(true, false).level, SecurityLevel::Warn);
         assert_eq!(authorization_check(false, true).level, SecurityLevel::Info);
+    }
+
+    #[test]
+    fn updates_row() {
+        use crate::auto_updater::UpdateSource;
+        let user = UpdateSource {
+            configured: Some("/home/u/omen-space".into()),
+            untrusted_reason: Some("/home/u is owned by uid 1000".into()),
+            path: "/var/cache/omen-space/repo".into(),
+        };
+        let c = updates_check(&user);
+        assert_eq!(c.level, SecurityLevel::Ok);
+        assert!(c.details.iter().any(|d| d.contains("uid 1000")));
+        let root = UpdateSource {
+            configured: Some("/opt/omen-space".into()),
+            untrusted_reason: None,
+            path: "/opt/omen-space".into(),
+        };
+        assert_eq!(updates_check(&root).value, "Root-owned source");
     }
 
     #[test]

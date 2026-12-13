@@ -125,6 +125,7 @@ fn title(id: &str) -> &str {
         "disk_encryption" => "Disk encryption",
         "firewall" => "Firewall",
         "undervolt" => "Undervolt protection",
+        "updates" => "Update source",
         other => other,
     }
 }

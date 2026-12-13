@@ -701,6 +701,19 @@ do_uninstall() {
     echo "Uninstallation complete!"
 }
 
+# Security tab step 7: the daemon passes the upstream commit GitHub reported
+# (canary). The fetched tree must contain it, or the update stops.
+verify_expected_commit() {
+    local dir="$1"
+    local expected="${OMEN_EXPECTED_COMMIT:-}"
+    [ -n "$expected" ] || return 0
+    if ! git -c safe.directory="$dir" -C "$dir" merge-base --is-ancestor "$expected" HEAD 2>/dev/null; then
+        echo "ERROR: Fetched code does not contain commit $expected that GitHub reported; not building it." >&2
+        return 1
+    fi
+    echo "Verified: build includes upstream commit ${expected:0:12}."
+}
+
 prepare_update_repo() {
     resolve_update_remote() {
         local repo_dir="$1"
@@ -817,6 +830,9 @@ prepare_update_repo() {
                 git -c safe.directory="$CACHE_REPO" -C "$CACHE_REPO" checkout -B main FETCH_HEAD
             fi
         fi
+        if [ "$update_channel" = "canary" ]; then
+            verify_expected_commit "$CACHE_REPO" || return 1
+        fi
         mkdir -p /etc/omen-space
         echo "$CACHE_REPO" > /etc/omen-space/repo_path
         export OMEN_POST_PULL=1
@@ -858,6 +874,7 @@ prepare_update_repo() {
                     fi
                     git -c safe.directory="$SCRIPT_DIR" checkout -B main FETCH_HEAD
                 fi
+                verify_expected_commit "$SCRIPT_DIR" || return 1
                 export OMEN_POST_PULL=1
                 exec bash "$SCRIPT_DIR/setup.sh" update "$@"
             else
