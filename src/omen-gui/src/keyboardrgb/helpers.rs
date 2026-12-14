@@ -233,8 +233,15 @@ pub fn draw_rounded_rect(cr: &gtk::cairo::Context, x: f64, y: f64, w: f64, h: f6
     cr.close_path();
 }
 
-/// None means metadata is unknown; runtime detection can still be used.
-pub fn board_per_key_rgb(board_id: &str) -> Option<bool> {
+/// Whether the board's top row carries the extra Settings key between
+/// Calculator and Power (OMEN MAX 16, 8D88). The daemon maps that lamp to GUI
+/// slot 98; the canvas can only show it when the board database says the key
+/// exists. Unknown boards keep the generic 104-key top row.
+pub fn board_has_settings_key(board_id: &str) -> bool {
+    board_capability(board_id, "has_settings_key").unwrap_or(false)
+}
+
+fn board_capability(board_id: &str, key: &str) -> Option<bool> {
     let db: serde_json::Value =
         serde_json::from_str(include_str!("../../../omen-space-daemon/src/boards.json")).ok()?;
     db["models"]
@@ -245,8 +252,13 @@ pub fn board_per_key_rgb(board_id: &str) -> Option<bool> {
                 .as_str()
                 .is_some_and(|id| id.eq_ignore_ascii_case(board_id.trim()))
         })?
-        .get("has_per_key_rgb")?
+        .get(key)?
         .as_bool()
+}
+
+/// None means metadata is unknown; runtime detection can still be used.
+pub fn board_per_key_rgb(board_id: &str) -> Option<bool> {
+    board_capability(board_id, "has_per_key_rgb")
 }
 
 #[cfg(test)]

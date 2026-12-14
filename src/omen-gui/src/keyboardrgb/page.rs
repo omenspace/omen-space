@@ -84,6 +84,7 @@ pub fn build_page() -> (
             zone_colors.clone(),
             per_key_colors.clone(),
             &state_json_opt,
+            &board_id,
         )
     };
     std_kb_group.add(&std_kb_grid);
