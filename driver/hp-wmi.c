@@ -790,6 +790,11 @@ module_param(max_fan_rpm, uint, 0444);
 MODULE_PARM_DESC(max_fan_rpm,
 		 "Override fallback max fan speed when firmware fan table is bogus (0=auto, 3000-7500 RPM or 30-75 x100 RPM)");
 
+static int min_fan_rpm = -1;
+module_param(min_fan_rpm, int, 0444);
+MODULE_PARM_DESC(min_fan_rpm,
+		 "Override manual fan minimum RPM floor (-1=firmware table default, 0=no floor, or 500-4000 RPM / 5-40 x100 RPM)");
+
 static bool disable_pl_default_actualization;
 module_param(disable_pl_default_actualization, bool, 0644);
 MODULE_PARM_DESC(disable_pl_default_actualization,
@@ -4122,11 +4127,39 @@ static u8 hp_wmi_resolve_fallback_max_rpm_fw(void)
 	return VICTUS_S_FALLBACK_MAX_RPM_FW;
 }
 
+static u8 hp_wmi_resolve_min_rpm_fw(u8 table_min_rpm, u8 max_rpm)
+{
+	const char *board_name;
+
+	if (min_fan_rpm >= 0) {
+		unsigned int fw = min_fan_rpm >= 100
+				  ? ((unsigned int)min_fan_rpm / 100U)
+				  : (unsigned int)min_fan_rpm;
+		fw = clamp_val(fw, 0U, (unsigned int)max_rpm);
+		pr_info("Using module parameter min_fan_rpm override: %u RPM\n",
+			fw * 100);
+		return (u8)fw;
+	}
+
+	board_name = dmi_get_system_info(DMI_BOARD_NAME);
+	if (board_name) {
+		/*
+		 * 8A17 (OMEN 17-ck1xxx / 17t-ck100): firmware auto acoustic table
+		 * starts at 1800 RPM, but manual mode safely runs down to 1200 RPM
+		 * matching OMEN Gaming Hub and boards.json minimum_manual_pwm (#359, #477).
+		 */
+		if (!strcmp(board_name, "8A17"))
+			return min_t(u8, 12, max_rpm);
+	}
+
+	return min_t(u8, table_min_rpm, max_rpm);
+}
+
 static void hp_wmi_set_fallback_fan_limits(struct hp_wmi_hwmon_priv *priv)
 {
 	u8 max_fw = hp_wmi_resolve_fallback_max_rpm_fw();
 
-	priv->min_rpm             = 0;
+	priv->min_rpm             = hp_wmi_resolve_min_rpm_fw(0, max_fw);
 	/* firmware uses units of 100 RPM (50 == 5000 RPM) */
 	priv->max_rpm             = max_fw;
 	priv->gpu_delta           = 0;
@@ -4240,7 +4273,7 @@ static int hp_wmi_setup_fan_settings(struct hp_wmi_hwmon_priv *priv)
 					    ? (max_gpu_rpm - max_rpm)
 					    : 0;
 
-				priv->min_rpm = min_rpm;
+				priv->min_rpm = hp_wmi_resolve_min_rpm_fw(min_rpm, max_rpm);
 				priv->max_rpm = max_rpm;
 				priv->gpu_delta = gpu_delta;
 				priv->max_rpms[0] = (u16)max_rpm * 100;

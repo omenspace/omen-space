@@ -282,6 +282,34 @@ async fn independent_fan_targets_write_fan1_and_fan2_targets() {
     assert_eq!(f2, "4800");
 }
 
+#[tokio::test]
+async fn independent_fan_targets_equal_pct_still_uses_fan_targets() {
+    let dir = std::env::temp_dir().join(format!("omen-fan-targets-eq-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("pwm1_enable"), "2").unwrap();
+    std::fs::write(dir.join("pwm1"), "0").unwrap();
+    std::fs::write(dir.join("fan1_target"), "0").unwrap();
+    std::fs::write(dir.join("fan2_target"), "0").unwrap();
+    let mut state = test_state(dir.clone());
+    state.max_speeds.insert(1, 4600);
+    state.max_speeds.insert(2, 4800);
+    state.minimum_manual_pwm = 50;
+
+    assert!(write_fan_targets(&mut state, 26, 26).await);
+    let f1 = std::fs::read_to_string(dir.join("fan1_target")).unwrap();
+    let f2 = std::fs::read_to_string(dir.join("fan2_target")).unwrap();
+    let pwm1 = std::fs::read_to_string(dir.join("pwm1")).unwrap();
+
+    assert_eq!(f1, "1196");
+    assert_eq!(f2, "1248");
+    assert_eq!(pwm1, "0");
+
+    assert!(write_fan_targets(&mut state, 0, 0).await);
+    let pwm_enable = std::fs::read_to_string(dir.join("pwm1_enable")).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+    assert_eq!(pwm_enable, "2");
+}
+
 #[test]
 fn select_cpu_temp_paths_prefers_package_sensor_over_core_and_acpi_spikes() {
     let candidates = vec![

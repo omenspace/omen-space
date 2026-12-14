@@ -353,9 +353,12 @@ pub async fn write_pwm_duty(state: &mut FanState, pct: u32) -> bool {
 }
 
 /// Independent manual targets for fan 1 (CPU) and fan 2 (GPU) through `fanN_target`.
-/// Falls back to shared `write_pwm_duty` when percentages are equal or `fan*_target` is absent.
+/// Delegates to `write_pwm_duty` when both targets are 0% (BIOS auto handoff /
+/// `zero_pct_manual_pwm`), both are >=100% (max boost), or `fan*_target` is absent.
+/// Keeps writing `fan1_target` / `fan2_target` even when `cpu_pct == gpu_pct` (1..100)
+/// so dual-curve mode does not switch write paths and inject `pwm1`'s `gpu_delta` (#477).
 pub async fn write_fan_targets(state: &mut FanState, cpu_pct: u32, gpu_pct: u32) -> bool {
-    if cpu_pct == gpu_pct {
+    if (cpu_pct == 0 && gpu_pct == 0) || (cpu_pct >= 100 && gpu_pct >= 100) {
         return write_pwm_duty(state, cpu_pct).await;
     }
     let hwmon = match state.hwmon_path {
