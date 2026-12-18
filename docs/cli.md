@@ -5,6 +5,11 @@
 ## Common Usage Examples
 
 ```bash
+# Check the local board through the daemon, or look up an exact ID offline.
+# Results reflect the built-in board database, not a live feature probe.
+omen-cli compatibility
+omen-cli compatibility 88F7
+
 # Inspect live telemetry, profiles, battery limit, and MUX status
 omen-cli system info
 

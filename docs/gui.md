@@ -19,3 +19,9 @@ Built with **Rust**, **GTK4**, and **Libadwaita**, `omen-gui` provides a respons
 
 - **UI Scale (`ui_scale.rs`):** `Ctrl+Shift+Plus` / `Minus` / `0` rescales CSS `px` lengths and `gtk-xft-dpi` cleanly between `80%` and `200%`.
 - **Localization (`i18n/`):** Runtime-switchable **English**, **Türkçe**, **Español**, **简体中文**, and **Italiano**.
+
+## Battery health history
+
+System Monitor shows the first available battery health reading of each UTC day while the GUI is running. The graph covers 30 calendar days. Hover over it for exact readings. Gaps indicate days without a sample. Charge percentage is separate.
+
+The GUI stores only the battery name, UTC days and health percentages in `$XDG_DATA_HOME/omen-space/battery-health.json` (normally `~/.local/share/omen-space/battery-health.json`). A change of battery name starts a new series. If a replacement uses the same name, close the GUI and remove this file to reset the graph.

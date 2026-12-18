@@ -18,6 +18,22 @@ Thank you for contributing to **OMEN Space**! From board verification reports to
    ```
    (For kernel driver changes, also build modules with `make -C driver` and check `git status` after `make -C driver clean`.)
 
+## Developing without HP hardware
+
+On Linux with the build dependencies above, Python 3 and dbus-daemon, run these commands as your regular user from the repository root.
+
+```bash
+python3 tools/mock.py check
+python3 tools/mock.py cli battery
+python3 tools/mock.py cli fan info
+python3 tools/mock.py cli power info
+python3 tools/mock.py gui
+```
+
+The launcher builds the Rust example and starts a fresh private D-Bus for both client connections. Each invocation discards its simulated state on exit. The GUI opens only System Monitor with synthetic readings and a temporary battery history. The preview skips tray startup and uses temporary XDG data and configuration directories.
+
+The mock provides SysMon telemetry, battery status, fan modes (auto, ec, max) and power profiles (balanced, performance, power-saver). Unsupported D-Bus calls fail on the private bus. This mode does not exercise firmware, real cooling, battery charge limits, network controls or authorization.
+
 ## Architectural Rules
 
 1. **Split Privileges ([SECURITY.md](../SECURITY.md)):**

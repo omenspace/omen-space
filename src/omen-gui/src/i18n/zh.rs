@@ -75,6 +75,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("mon_disk_unmounted", "未挂载"),
     ("mon_drive_mounts", "挂载点：{}"),
     ("mon_rpm", "RPM"),
+    ("battery_health_history", "电池健康度 · 最近 30 天"),
     ("battery_health", "电池健康度"),
     ("bat_cycles", "循环次数"),
     ("bat_power", "功率 / 电压"),

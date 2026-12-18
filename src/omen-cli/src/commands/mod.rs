@@ -1,3 +1,4 @@
+pub mod compatibility;
 pub mod fan;
 pub mod game_run;
 pub mod overlay;

@@ -305,6 +305,8 @@ pub fn show_fan_curve_editor(
                 let speed = (100.0 - (y - pad) / ah * 100.0).clamp(0.0, 100.0);
 
                 let mut p = pts_d.borrow_mut();
+                // Check the rounded coordinate so a drag cannot create duplicate temperatures.
+                temp = temp.round();
                 if idx > 0 && temp <= p[idx - 1].0 {
                     temp = p[idx - 1].0 + 1.0;
                 }
@@ -312,7 +314,7 @@ pub fn show_fan_curve_editor(
                     temp = p[idx + 1].0 - 1.0;
                 }
 
-                p[idx] = (temp.round(), speed.round());
+                p[idx] = (temp, speed.round());
                 value_label_d.set_label(&format_point(p[idx]));
                 da_d.queue_draw();
             }

@@ -4,6 +4,8 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::RwLock;
 
+#[cfg(test)]
+mod checks;
 mod en;
 mod es;
 mod it;

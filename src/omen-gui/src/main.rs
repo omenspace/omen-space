@@ -85,6 +85,15 @@ fn ensure_tray_running() {
 
 fn main() {
     omen_types::repair_graphical_session_env();
+    if let Some(bus) = std::env::var_os("OMEN_MOCK_BUS") {
+        if bus.is_empty()
+            || std::env::var_os("DBUS_SESSION_BUS_ADDRESS").as_ref() != Some(&bus)
+            || std::env::var_os("DBUS_SYSTEM_BUS_ADDRESS").as_ref() != Some(&bus)
+        {
+            eprintln!("Use tools/mock.py to start the monitor preview on a private bus");
+            return;
+        }
+    }
     omen_types::configure_dgpu_safe_renderer();
 
     let rt = daemon_client::get_runtime();
@@ -97,7 +106,9 @@ fn main() {
         // `omen-overlay --daemon`, a flag the overlay does not implement, so the
         // child exited immediately and was never reaped, leaving a zombie that made
         // the tray believe an overlay was already running.
-        ensure_tray_running();
+        if std::env::var_os("OMEN_MOCK_BUS").is_none() {
+            ensure_tray_running();
+        }
         if let Err(e) = adw::init() {
             eprintln!("[omen-gui] Failed to initialize libadwaita: {e}");
             return;
@@ -138,7 +149,25 @@ fn main() {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
     });
-    app.connect_activate(build_ui);
+    if std::env::var_os("OMEN_MOCK_BUS").is_some() {
+        // Keep this preview separate from the normal startup profile, tray,
+        // system settings and update actions.
+        app.connect_activate(|app| {
+            let scroll = gtk::ScrolledWindow::builder()
+                .child(&monitoring::build_monitor_page())
+                .build();
+            let window = gtk::ApplicationWindow::builder()
+                .application(app)
+                .title("OMEN Space · Simulated hardware")
+                .default_width(1150)
+                .default_height(820)
+                .child(&scroll)
+                .build();
+            window.present();
+        });
+    } else {
+        app.connect_activate(build_ui);
+    }
     app.run();
 }
 

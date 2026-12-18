@@ -75,6 +75,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("mon_disk_unmounted", "bağlı değil"),
     ("mon_drive_mounts", "Bağlama noktaları: {}"),
     ("mon_rpm", "RPM"),
+    ("battery_health_history", "Pil sağlığı · 30 gün"),
     ("battery_health", "Pil Sağlığı"),
     ("bat_cycles", "Döngü Sayısı"),
     ("bat_power", "Güç / Gerilim"),

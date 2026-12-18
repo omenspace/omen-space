@@ -102,15 +102,34 @@ pub fn pct_to_pwm(pct: u32) -> u32 {
     pwm.clamp(0, 255)
 }
 
-/// Target percentage of a custom curve at `temp`: empty/invalid falls back to default,
-/// and fan-stop (0%) is only permitted below 50°C (#346).
-pub fn curve_target_pct(curve_json: &str, temp: f64, minimum_manual_pwm: u32) -> u32 {
-    let mut curve_points: Vec<CurvePoint> = serde_json::from_str(curve_json).unwrap_or_default();
-    if curve_points.is_empty() {
-        curve_points = default_custom_curve();
+/// [] resets to the default. Older presets can start below the editor's
+/// 40°C minimum or list points out of order, so normalize before checking
+/// for duplicate temperatures. Keep the editor's 16-point limit.
+pub(super) fn parse_custom_curve(json: &str) -> Option<Vec<CurvePoint>> {
+    if json.len() > 4096 {
+        return None;
     }
-    curve_points.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    let mut target_pct = (evaluate_spline(&curve_points, temp).round() as u32).clamp(0, 100);
+    let mut points: Vec<CurvePoint> = serde_json::from_str(json).ok()?;
+    if points.is_empty() {
+        return Some(points);
+    }
+    if !(2..=16).contains(&points.len())
+        || points
+            .iter()
+            .any(|p| !(0.0..=100.0).contains(&p.0) || !(0.0..=100.0).contains(&p.1))
+    {
+        return None;
+    }
+    points.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if points.windows(2).any(|pair| pair[0].0 == pair[1].0) {
+        return None;
+    }
+    Some(points)
+}
+
+/// Fan stop (0%) is only permitted below 50°C (#346).
+pub fn curve_target_pct(points: &[CurvePoint], temp: f64, minimum_manual_pwm: u32) -> u32 {
+    let mut target_pct = (evaluate_spline(points, temp).round() as u32).clamp(0, 100);
     if target_pct <= 5 {
         target_pct = if temp < 50.0 { 0 } else { 1 };
     }
@@ -297,6 +316,48 @@ pub fn update_advisory_thermal_warn_state(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_curve_accepts_reset_and_normalizes_legacy_order() {
+        assert_eq!(parse_custom_curve("[]"), Some(vec![]));
+        assert_eq!(
+            parse_custom_curve("[[100,100],[0,0]]"),
+            Some(vec![CurvePoint(0.0, 0.0), CurvePoint(100.0, 100.0)])
+        );
+        let mut points: Vec<_> = (0..16).map(|i| [i, i]).collect();
+        assert!(parse_custom_curve(&serde_json::to_string(&points).unwrap()).is_some());
+        points.push([16, 16]);
+        assert!(parse_custom_curve(&serde_json::to_string(&points).unwrap()).is_none());
+    }
+
+    #[test]
+    fn custom_curve_rejects_invalid_input_before_save() {
+        for json in [
+            "",
+            "null",
+            "[[40,0]]",
+            "[[40,0],[40,90]]",
+            "[[40,0],[80,90],[40,100]]",
+            "[[-1,0],[80,100]]",
+            "[[40,0],[101,100]]",
+            "[[40,-1],[90,90]]",
+            "[[40,0],[80,101]]",
+            "[[40,0],[80,1e999]]",
+            "[[40,0],[80]]",
+        ] {
+            assert!(parse_custom_curve(json).is_none(), "{json}");
+        }
+        assert!(parse_custom_curve(&format!("[]{}", " ".repeat(4096))).is_none());
+    }
+
+    #[test]
+    fn custom_curve_preserves_stop_boundary_and_pwm_floor() {
+        let points = parse_custom_curve("[[40,0],[60,0],[90,100]]").unwrap();
+        assert_eq!(curve_target_pct(&points, 49.9, 51), 0);
+        assert_eq!(curve_target_pct(&points, 50.0, 51), 20);
+        assert_eq!(curve_target_pct(&points, 75.0, 51), 50);
+        assert_eq!(curve_target_pct(&points, 99.0, 51), 100);
+    }
 
     #[test]
     fn test_golden_vectors() {

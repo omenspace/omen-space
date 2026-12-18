@@ -7,7 +7,8 @@ mod regression_fan;
 use crate::notifier::DesktopNotifier;
 use curves::{
     curve_mode_delegates_to_firmware, curve_target_pct, default_auto_step_curve,
-    default_perf_step_curve, evaluate_step, select_cpu_temp_paths, CurvePoint, AUTO_PEAK_HOLD_SECS,
+    default_custom_curve, default_perf_step_curve, evaluate_step, parse_custom_curve,
+    select_cpu_temp_paths, AUTO_PEAK_HOLD_SECS,
 };
 use glob::glob;
 use hwmon::{
@@ -463,15 +464,20 @@ impl FanService {
                     }
 
                     let minimum_pwm = self.state.lock().await.minimum_manual_pwm;
-                    let gpu_curve_set = serde_json::from_str::<Vec<CurvePoint>>(&gpu_curve_json)
-                        .is_ok_and(|pts| !pts.is_empty());
+                    // Validate on read too: older configurations and restored backups
+                    // may not have passed the current save-time checks.
+                    let cpu = parse_custom_curve(&curve_json)
+                        .filter(|points| !points.is_empty())
+                        .unwrap_or_else(default_custom_curve);
+                    let gpu =
+                        parse_custom_curve(&gpu_curve_json).filter(|points| !points.is_empty());
                     let mut state = self.state.lock().await;
-                    if gpu_curve_set {
-                        let cpu_pct = curve_target_pct(&curve_json, cpu_fan_temp, minimum_pwm);
-                        let gpu_pct = curve_target_pct(&gpu_curve_json, gpu_fan_temp, minimum_pwm);
+                    if let Some(gpu) = gpu {
+                        let cpu_pct = curve_target_pct(&cpu, cpu_fan_temp, minimum_pwm);
+                        let gpu_pct = curve_target_pct(&gpu, gpu_fan_temp, minimum_pwm);
                         write_fan_targets(&mut state, cpu_pct, gpu_pct).await;
                     } else {
-                        let pct = curve_target_pct(&curve_json, smoothed_temp, minimum_pwm);
+                        let pct = curve_target_pct(&cpu, smoothed_temp, minimum_pwm);
                         write_pwm_duty(&mut state, pct).await;
                     }
                 }
@@ -890,7 +896,7 @@ impl FanService {
     }
 
     pub(crate) async fn save_custom_gpu_curve_inner(&mut self, curve_json: &str) -> String {
-        if !curve_json.is_empty() && serde_json::from_str::<Vec<CurvePoint>>(curve_json).is_err() {
+        if !curve_json.is_empty() && parse_custom_curve(curve_json).is_none() {
             return "FAIL".to_string();
         }
         {
@@ -909,8 +915,8 @@ impl FanService {
     pub(crate) async fn save_custom_curve_inner(&mut self, curve_json: &str) -> String {
         let (mode_to_save, custom_curve_json, success) = {
             let mut state = self.state.lock().await;
-            info!("SaveCustomCurve called with: {}", curve_json);
-            if serde_json::from_str::<Vec<CurvePoint>>(curve_json).is_ok() {
+            if parse_custom_curve(curve_json).is_some() {
+                info!("SaveCustomCurve called with: {}", curve_json);
                 state.custom_curve_json = curve_json.to_string();
                 state.manual_target_pct = None;
                 state.thermal_protection_active = false;
@@ -929,12 +935,12 @@ impl FanService {
             let (ctx, msg) = if is_tr {
                 (
                     "Özel Fan Eğrisi Kaydedilemedi",
-                    "Gönderilen eğri verisi geçersiz JSON formatında. Lütfen tekrar deneyin.",
+                    "Geçersiz fan eğrisi. Farklı sıcaklıklarda 2–16 nokta kullanın (0–100 °C, %0–100).",
                 )
             } else {
                 (
                     "Failed to Save Custom Fan Curve",
-                    "The submitted fan curve data is not valid JSON. Please try again.",
+                    "Invalid fan curve. Use 2–16 distinct temperatures (0–100 °C) and speeds from 0 to 100%.",
                 )
             };
             DesktopNotifier::notify_error(ctx, msg).await;

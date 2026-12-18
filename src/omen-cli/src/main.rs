@@ -17,6 +17,11 @@ struct Cli {
 pub enum Commands {
     /// Show fastfetch / neofetch style OMEN system summary
     Fetch,
+    /// Check the local board or look up a board ID offline
+    Compatibility {
+        /// Exact motherboard ID, for example 88F7
+        board: Option<String>,
+    },
     /// Live battery charge, health, and status
     Battery,
     /// RGB keyboard lighting controls
@@ -66,6 +71,9 @@ async fn main() -> Result<()> {
     if let Some(Commands::GameRun { cmd }) = &cli.command {
         return Err(commands::game_run::exec(cmd));
     }
+    if let Some(Commands::Compatibility { board: Some(id) }) = &cli.command {
+        return commands::compatibility::show(id);
+    }
     let conn = if let Ok(sys_conn) = zbus::Connection::system().await {
         if let Ok(proxy) = omen_types::PlatformProxy::new(&sys_conn).await {
             if proxy.ping().await.is_ok() {
@@ -100,6 +108,7 @@ async fn run_command(cmd: &Commands, conn: &zbus::Connection) -> Result<()> {
     match cmd {
         Commands::Fetch => fetch::print_omen_fetch(conn).await?,
         Commands::GameRun { .. } => unreachable!("handled before connecting"),
+        Commands::Compatibility { .. } => commands::compatibility::local(conn).await?,
         Commands::Battery => {
             commands::system::handle(&commands::system::SystemCommand::Battery, conn).await?
         }

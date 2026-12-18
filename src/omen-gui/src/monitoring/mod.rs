@@ -1,3 +1,4 @@
+mod battery_history;
 mod charts;
 mod drives_ui;
 mod net_apps_ui;
@@ -1409,6 +1410,8 @@ pub fn build_monitor_page() -> gtk::Box {
     bat_details.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
     bat_details.append(&r_src);
     bat_panel.append(&bat_details);
+    let mut history = battery_history::Chart::new();
+    bat_panel.append(&history.widget);
 
     lower_row.append(&bat_panel);
     hw_box.append(&lower_row);
@@ -1684,6 +1687,7 @@ pub fn build_monitor_page() -> gtk::Box {
         update_network_panel(&net, stats.network.as_ref());
 
         // Battery panel
+        history.update(stats.battery.as_ref());
         if let Some(ref bat) = stats.battery {
             bat_panel.set_visible(true);
             bat_charge_lbl.set_label(&format!("{}%", bat.charge_pct));
