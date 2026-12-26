@@ -4108,7 +4108,7 @@
             "supports_tcc_offset": false,
             "supports_power_limits": false,
             "supports_battery_care": false,
-            "notes": "Issue #560 (BIOS F.06, CachyOS): The owner changed the GPU MUX in OMEN Space and confirmed the setting in BIOS. The driver registered four keyboard and four lightbar zones, but the laptop has no light bar. On the Microdia USB keyboard (0c45:7d1b), WMI RGB writes changed sysfs values but the keys retained their color and brightness. Fn+F9 controls brightness. HP hwmon reported two fan speeds and exposed pwm1. Max fan mode works (5026/5233 RPM); manual fan speeds remain unconfirmed. Issue #578: performance modes and GPU boost use the same thermal profile parameters as 8F1C, the other 16-am2xxx board, and are not confirmed on 8F1D yet."
+            "notes": "Issue #560 (BIOS F.06, CachyOS): The owner changed the GPU MUX in OMEN Space and confirmed the setting in BIOS. The driver registered four keyboard and four lightbar zones, but the laptop has no light bar. On the Microdia USB keyboard (0c45:7d1b), WMI RGB writes changed sysfs values but the keys retained their color and brightness. Fn+F9 controls brightness. HP hwmon reported two fan speeds and exposed pwm1. The Delegate to EC, Auto, Quiet and Max fan modes work (Max: 5000/5200 RPM); custom fan speeds remain unconfirmed. Issue #578: the owner confirmed Eco, Balanced and Performance. Performance raised the CPU from about 45 W to 160 W under load and the GPU power limit from 95 W to 115 W, and the CPU limits held after mode changes and reconnecting the charger. EC 0x95 reads 0x31 in Performance and 0x30 in Balanced, as on 8F1C. The BIOS reports the hybrid, discrete and integrated MUX modes."
         },
         {
             "product_id": "8259",
@@ -4240,7 +4240,8 @@
         "8F21",
         "878A",
         "8BC2",
-        "8259"
+        "8259",
+        "8F1D"
     ],
     "wmaa_abort_prone_boards": [
         "8C75",
