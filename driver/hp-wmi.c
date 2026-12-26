@@ -856,6 +856,9 @@ static struct notifier_block platform_power_source_nb;
 static enum platform_profile_option active_platform_profile;
 static bool platform_profile_support;
 static bool platform_profile_written;
+#define KEEP_ALIVE_TP_MAX_EINVAL 3
+/* Pause 90s WMI 0x1A refreshes after repeated -EINVAL (e.g. absent \_SB.NPCF). */
+static atomic_t keep_alive_tp_einval_count = ATOMIC_INIT(0);
 static bool zero_insize_support;
 
 static bool force_fan_control_support = true;
@@ -3579,6 +3582,7 @@ static int platform_profile_victus_s_set(PLATFORM_PROFILE_DEV_ARG,
 	if (err < 0)
 		return err;
 
+	atomic_set(&keep_alive_tp_einval_count, 0);
 	active_platform_profile = profile;
 	platform_profile_written = true;
 
@@ -4112,6 +4116,8 @@ static int hp_wmi_resume_handler(struct device *device)
 			pr_warn("Failed to restore macro keys (%d)\n", err);
 	}
 
+	atomic_set(&keep_alive_tp_einval_count, 0);
+
 	return 0;
 }
 
@@ -4524,6 +4530,24 @@ static const struct hwmon_chip_info chip_info = {
 	.info = info,
 };
 
+static void hp_wmi_keep_alive_refresh_thermal_profile(void)
+{
+	int err, fails;
+
+	if (atomic_read(&keep_alive_tp_einval_count) >= KEEP_ALIVE_TP_MAX_EINVAL)
+		return;
+
+	err = platform_profile_victus_s_set_ec(active_platform_profile);
+	if (err == 0) {
+		atomic_set(&keep_alive_tp_einval_count, 0);
+	} else if (err == -EINVAL) {
+		fails = atomic_inc_return(&keep_alive_tp_einval_count);
+		if (fails == KEEP_ALIVE_TP_MAX_EINVAL)
+			pr_warn("Disabling periodic thermal profile keep-alive after %d consecutive -EINVAL errors; will retry after resume or a successful profile change (#557)\n",
+				fails);
+	}
+}
+
 static void hp_wmi_hwmon_keep_alive_handler(struct work_struct *work)
 {
 	struct delayed_work *dwork = to_delayed_work(work);
@@ -4553,7 +4577,7 @@ static void hp_wmi_hwmon_keep_alive_handler(struct work_struct *work)
 		    active_thermal_profile_params &&
 		    active_thermal_profile_params->ec_tp_offset != HP_NO_THERMAL_PROFILE_OFFSET) {
 			if (active_platform_profile == PLATFORM_PROFILE_PERFORMANCE) {
-				platform_profile_victus_s_set_ec(active_platform_profile);
+				hp_wmi_keep_alive_refresh_thermal_profile();
 			}
 			schedule_delayed_work(&priv->keep_alive_dwork,
 					      secs_to_jiffies(KEEP_ALIVE_DELAY_SECS));
@@ -4574,7 +4598,7 @@ static void hp_wmi_hwmon_keep_alive_handler(struct work_struct *work)
 	    (active_platform_profile == PLATFORM_PROFILE_PERFORMANCE ||
 	     platform_profile_written ||
 	     priv->prev_mode != -1)) {
-		platform_profile_victus_s_set_ec(active_platform_profile);
+		hp_wmi_keep_alive_refresh_thermal_profile();
 	}
 
 	/*
