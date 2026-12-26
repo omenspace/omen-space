@@ -588,10 +588,7 @@ pub(crate) fn undervolt_check(lock: Option<&str>) -> SecurityCheck {
 }
 
 fn check_undervolt() -> SecurityCheck {
-    if crate::bios_undervolt::BiosUndervolt::system()
-        .stored_mv()
-        .is_some()
-    {
+    if crate::bios_undervolt::BiosUndervolt::system().is_available() {
         return undervolt_check(Some("bios_managed"));
     }
     let model = cpu_model();

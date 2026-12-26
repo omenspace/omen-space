@@ -138,6 +138,8 @@ pub struct Machine {
     pub board_id: String,
     pub product: String,
     pub cpu: String,
+    /// The core voltage offset is stored in the BIOS.
+    pub bios_undervolt: bool,
 }
 
 impl Machine {
@@ -160,6 +162,7 @@ impl Machine {
             board_id: read("/sys/class/dmi/id/board_name").to_uppercase(),
             product: read("/sys/class/dmi/id/product_name"),
             cpu,
+            bios_undervolt: crate::bios_undervolt::BiosUndervolt::system().is_available(),
         }
     }
 
@@ -170,6 +173,7 @@ impl Machine {
             board_id: s("board_id").to_uppercase(),
             product: s("product"),
             cpu: s("cpu"),
+            ..Default::default()
         }
     }
 }
@@ -267,6 +271,15 @@ fn tuning_block_reason(source: &Machine, here: &Machine, include_tuning: bool) -
     None
 }
 
+/// Whether the saved undervolt is one that the BIOS applies. The driver for it
+/// may not be loaded right now, but the file still is the crash guard's record.
+fn core_offset_in_bios(undervolt_json: &Path) -> bool {
+    std::fs::read_to_string(undervolt_json)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .is_some_and(|saved| saved["core_in_bios"] == json!(true))
+}
+
 /// Validate a bundle and work out what to write. Writes nothing.
 pub fn plan_import(
     bundle_text: &str,
@@ -326,6 +339,17 @@ pub fn plan_import(
                 plan.skipped.push((s.key.to_string(), reason.clone()));
                 continue;
             }
+            (Tuning::Whole, None)
+                if s.key == "undervolt"
+                    && (here.bios_undervolt || core_offset_in_bios(&resolve(root, s.path))) =>
+            {
+                plan.skipped.push((
+                    s.key.to_string(),
+                    "this laptop's BIOS stores the core voltage offset; set it on the Undervolt page"
+                        .to_string(),
+                ));
+                continue;
+            }
             (Tuning::Fields(fields), Some(_)) => {
                 // Keep this machine's tuning fields, take everything else from the file.
                 let current = std::fs::read_to_string(resolve(root, s.path))
@@ -379,7 +403,11 @@ pub fn plan_import(
     Ok(plan)
 }
 
-fn write_atomic_with_mode(path: &Path, contents: &str, mode: Option<u32>) -> std::io::Result<()> {
+pub(crate) fn write_atomic_with_mode(
+    path: &Path,
+    contents: &str,
+    mode: Option<u32>,
+) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -601,6 +629,7 @@ mod tests {
             board_id: board.into(),
             product: "OMEN Test".into(),
             cpu: cpu.into(),
+            ..Default::default()
         }
     }
 
@@ -672,6 +701,39 @@ mod tests {
             read(&dst, "/var/lib/omen-space-daemon/fan_config.json")["fan_mode"],
             "max"
         );
+    }
+
+    #[test]
+    fn an_offset_in_the_bios_is_not_reported_as_imported() {
+        let uv = "/etc/omen-space/undervolt.json";
+        let (src, dst) = (tmp_root("bios-src"), tmp_root("bios-dst"));
+        put(&src, uv, &undervolt(-50, false));
+        put(
+            &src,
+            "/var/lib/omen-space-daemon/fan_config.json",
+            &fan("max"),
+        );
+        let m = machine("8BC2", "Intel i7");
+        let bios = Machine {
+            bios_undervolt: true,
+            ..m.clone()
+        };
+        let not_imported = |plan: &ImportPlan| {
+            assert_eq!(plan.imported, vec!["fan"]);
+            let skipped = plan.skipped.iter().find(|(key, _)| key == "undervolt");
+            assert!(skipped.is_some_and(|(_, why)| why.contains("BIOS")));
+        };
+        // Writing the file doesn't change what the BIOS has.
+        not_imported(&roundtrip(&src, &dst, &m, &bios, true));
+        assert!(!resolve(&dst, uv).exists());
+
+        // Nor may it replace the crash guard's record while the driver for the
+        // BIOS isn't loaded.
+        let mut record = undervolt(-100, true);
+        record["core_in_bios"] = json!(true);
+        put(&dst, uv, &record);
+        not_imported(&roundtrip(&src, &dst, &m, &m, true));
+        assert_eq!(read(&dst, uv), record);
     }
 
     #[test]

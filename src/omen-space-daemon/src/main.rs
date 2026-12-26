@@ -198,6 +198,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
             tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
         }
     }
+    // udev may still be loading it.
+    bios_undervolt::wait_until_loaded(
+        std::path::Path::new("/sys/module/hp_wmi/initstate"),
+        std::time::Duration::from_secs(10),
+    )
+    .await;
 
     // Spawn background BIOS update checker (staggered at 10s)
     tokio::spawn(async {

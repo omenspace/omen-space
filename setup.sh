@@ -687,6 +687,28 @@ EOF
     emit_step 6 100 "Update completed successfully!"
 }
 
+# The BIOS applies an undervolt set in OMEN Space on every boot, whether OMEN
+# Space is installed or not, and nothing would reset it after a crash any more.
+# Remove it while the driver is still loaded. One set in another tool stays.
+reset_bios_undervolt() {
+    local attr="$1" config="$2" stored
+    grep -Eqs '"core_in_bios"[[:space:]]*:[[:space:]]*true' "$config" || return 0
+    stored="$(cat "$attr" 2>/dev/null || true)"
+    if [[ -n "$stored" ]]; then
+        # core_replacing: a change was cut short, so the BIOS has either offset.
+        [[ "$stored" == -* ]] || return 0
+        grep -Eq "\"core(_replacing)?\"[[:space:]]*:[[:space:]]*${stored}([^0-9]|\$)" "$config" || return 0
+        { echo 0 > "$attr"; } 2>/dev/null || true
+        if [[ "$(cat "$attr" 2>/dev/null || true)" == 0 ]]; then
+            echo "Removed the CPU undervolt (${stored} mV) from the BIOS. Reboot to apply."
+            return 0
+        fi
+    fi
+    echo "WARNING: could not remove the CPU undervolt set in OMEN Space from the BIOS."
+    echo "         It stays active at every boot. To remove it, load the BIOS defaults"
+    echo "         in the BIOS setup."
+}
+
 do_uninstall() {
     echo "====================================="
     echo " Uninstalling OMENSpace..."
@@ -703,6 +725,9 @@ do_uninstall() {
             rc-update del omen-space-daemon default 2>/dev/null || true
             ;;
     esac
+
+    reset_bios_undervolt /sys/devices/platform/hp-wmi/cpu_core_voltage_offset_mv \
+        /etc/omen-space/undervolt.json
 
     rm -rf /usr/libexec/omen-space
     rm -rf /etc/omen-space

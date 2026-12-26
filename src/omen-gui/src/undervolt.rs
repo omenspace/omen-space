@@ -1118,6 +1118,17 @@ pub fn build_tuning_page() -> gtk::Box {
                         .ok()
                         .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
                         .unwrap_or_default();
+                    if !offsets_changed {
+                        // Sent only to have it guarded. The daemon may have
+                        // reset it since this page was loaded.
+                        if let Some(now) = newer_core_mv(&state, core_mv) {
+                            core_s.set_value(f64::from(now));
+                            *loaded_c.borrow_mut() = now;
+                            let waiting = bios_reboot_pending(&state).unwrap_or(false);
+                            show_bios_status(&wt, &wd, &bd, waiting, None);
+                            return;
+                        }
+                    }
                     if let Some(refusal) = step_too_large(&state, core_mv) {
                         // Left where it was, the slider would look accepted.
                         core_s.set_value(f64::from(refusal.saved_mv));
@@ -1398,10 +1409,10 @@ pub fn build_tuning_page() -> gtk::Box {
                     .unwrap_or(0.0);
                 let clamped_core = core.clamp(core_min, core_max);
                 core_s_load.set_value(clamped_core);
-                let core_i = clamped_core.round() as i32;
-                *loaded_core_load.borrow_mut() = core_i;
-                *core_val_load.borrow_mut() = core_i;
-                core_lbl_load.set_label(&format_core_offset_label(core_i, is_amd));
+                *core_val_load.borrow_mut() = clamped_core.round() as i32;
+                let current = current_core_mv(core, core_min, core_max, bios_waiting.is_some());
+                *loaded_core_load.borrow_mut() = current;
+                core_lbl_load.set_label(&format_core_offset_label(current, is_amd));
 
                 if let Some(cache) = state
                     .get("offsets")
@@ -1562,6 +1573,33 @@ fn sends_offsets(locked: bool, bios_managed: bool, core_mv: i32, changed: bool) 
     !locked && (changed || (bios_managed && core_mv != 0))
 }
 
+/// What an untouched slider should show instead, or `None` if it is up to date
+/// and Apply may send it.
+fn newer_core_mv(state: &serde_json::Value, shown_mv: i32) -> Option<i32> {
+    let stored = state
+        .get("offsets")
+        .and_then(|offsets| offsets.get("core"))
+        .and_then(|core| core.as_i64())
+        .map(|core| core as i32);
+    match stored {
+        Some(stored) if stored == shown_mv => None,
+        // Unknown: keep the slider, but don't send it.
+        stored => Some(stored.unwrap_or(shown_mv)),
+    }
+}
+
+/// The core offset that counts as the current one, so that Apply can tell
+/// whether the slider asks for a change.
+fn current_core_mv(stored: f64, min: f64, max: f64, bios_managed: bool) -> i32 {
+    // What the BIOS has counts, even an overvolt that the slider can't show.
+    let current = if bios_managed {
+        stored
+    } else {
+        stored.clamp(min, max)
+    };
+    current.round() as i32
+}
+
 /// An offset the daemon would not store for now.
 struct Refusal {
     message: String,
@@ -1625,6 +1663,27 @@ mod tests {
         assert_eq!(bios_reboot_pending(&json!({"backend": "msr"})), None);
         // A daemon from before the BIOS route reports no backend.
         assert_eq!(bios_reboot_pending(&json!({"available": true})), None);
+    }
+
+    #[test]
+    fn an_untouched_slider_does_not_bring_back_an_offset_that_was_reset() {
+        let state = |mv: i32| json!({"backend": "bios", "offsets": {"core": mv}});
+        // The crash guard reset it while the page was open.
+        assert_eq!(newer_core_mv(&state(0), -100), Some(0));
+        assert_eq!(newer_core_mv(&state(-100), -100), None);
+        // The daemon didn't say: leave everything as it is.
+        assert_eq!(newer_core_mv(&json!(null), -100), Some(-100));
+    }
+
+    #[test]
+    fn a_stored_overvolt_can_be_removed() {
+        // The slider can only show 0, so 0 has to count as a change.
+        let current = current_core_mv(25.0, -175.0, 0.0, true);
+        assert_eq!(current, 25);
+        assert!(sends_offsets(false, true, 0, current != 0));
+        assert_eq!(current_core_mv(-137.0, -175.0, 0.0, true), -137);
+        // Set at runtime, the slider's limits apply.
+        assert_eq!(current_core_mv(25.0, -175.0, 0.0, false), 0);
     }
 
     #[test]

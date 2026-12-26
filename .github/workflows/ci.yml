@@ -148,3 +148,4 @@ jobs:
           python3 tests/test_update_safety.py
           python3 tests/test_hwdb.py
           python3 tests/test_mock.py
+          python3 tests/test_uninstall_undervolt.py
