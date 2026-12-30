@@ -77,15 +77,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
-name = "arc-swap"
-version = "1.9.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84a22b5d51209f6de83d37a0b33d320acb8da88823e42a94c075140708f032a5"
-dependencies = [
- "rustversion",
-]
-
-[[package]]
 name = "async-broadcast"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1161,17 +1152,17 @@ dependencies = [
 
 [[package]]
 name = "ksni"
-version = "0.3.9"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a8d7f1e0780c380123b30566c46f273a42612eb54b607724ed99a6f7dedb332"
+checksum = "9099ded0b0743cfa2f5a3ac0794528a51f0f22fb340b74e0c1df2e33202c76e0"
 dependencies = [
- "arc-swap",
  "crossbeam-queue",
  "futures-util",
  "pastey",
+ "rustc-hash",
  "serde",
  "tokio",
- "zbus",
+ "zbus 6.11.0",
 ]
 
 [[package]]
@@ -1345,7 +1336,7 @@ dependencies = [
  "serde_json",
  "shlex",
  "tokio",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1362,7 +1353,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "urlencoding",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1377,7 +1368,7 @@ dependencies = [
  "omen-types",
  "serde_json",
  "tokio",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1396,7 +1387,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1412,7 +1403,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1422,7 +1413,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1679,6 +1670,12 @@ name = "regex-syntax"
 version = "0.8.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
+
+[[package]]
+name = "rustc-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af34bff64b5830c0d8e220b4e63492bc310b6abc7a97cd7dd4e28899b98ffbf"
 
 [[package]]
 name = "rustc_version"
@@ -2300,6 +2297,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-sys"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
+dependencies = [
+ "windows-link 0.101.0",
+]
+
+[[package]]
 name = "windows-targets"
 version = "0.48.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2426,9 +2432,36 @@ dependencies = [
  "uuid",
  "windows-sys 0.61.2",
  "winnow 1.0.4",
- "zbus_macros",
+ "zbus_macros 5.19.0",
  "zbus_names",
  "zvariant",
+]
+
+[[package]]
+name = "zbus"
+version = "6.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8be2b504253f0d71dd7b6ac3c8e192b8074715b8a1ab368be6701223a8f35788"
+dependencies = [
+ "async-trait",
+ "bitflags",
+ "endi",
+ "futures-core",
+ "hex",
+ "libc",
+ "ordered-stream",
+ "serde",
+ "serde_repr",
+ "tokio",
+ "uds_windows",
+ "uuid",
+ "windows-sys 0.101.0",
+ "winnow 1.0.4",
+ "zbus_macros 6.11.0",
+ "zbus_utils",
+ "zcheapstr",
+ "zocket",
+ "zruntime",
 ]
 
 [[package]]
@@ -2447,6 +2480,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zbus_macros"
+version = "6.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18e51f77d7cf7051b9b5857d3e9b96f441b6465aa7b32c50010ee87b67b9b404"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+ "zbus_utils",
+]
+
+[[package]]
 name = "zbus_names"
 version = "4.3.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2455,6 +2500,19 @@ dependencies = [
  "serde",
  "winnow 1.0.4",
  "zvariant",
+]
+
+[[package]]
+name = "zbus_utils"
+version = "6.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7e8e49bed430910cae6500b5908ba2ed2cecdcf7a1a545a28cf0b7b31bc7434"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn 3.0.10",
+ "winnow 1.0.4",
 ]
 
 [[package]]
@@ -2471,6 +2529,26 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zocket"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be8eafa6d56f6eb4297814ce6df32f8a08a4f48a045e6afcc64704ef7c5cb291"
+dependencies = [
+ "libc",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
+name = "zruntime"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2cd8a3fd6e3ebdf7f59450972a15f22d86fb97c6e6b07b574f9c7391ec20e4f"
+dependencies = [
+ "futures-core",
+ "futures-io",
+]
 
 [[package]]
 name = "zvariant"
