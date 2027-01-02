@@ -94,6 +94,350 @@ fn bat_row_icon(icon_name: &str) -> gtk::Image {
         .build()
 }
 
+#[derive(Clone, Debug)]
+struct BatteryLimitViewState {
+    supported: bool,
+    enabled: bool,
+    bypass: bool,
+    native_only: bool,
+    off_hold_supported: bool,
+    limiter_state: String,
+    stop: u32,
+    start: u32,
+    cap: Option<u8>,
+    ac_online: bool,
+}
+
+impl BatteryLimitViewState {
+    fn shows_band(&self) -> bool {
+        self.supported && self.enabled && !self.bypass && !self.native_only
+    }
+}
+
+fn format_battery_limit_description(st: &BatteryLimitViewState) -> String {
+    let start_s = st.start.to_string();
+    let stop_s = st.stop.to_string();
+    if !st.supported {
+        return i18n::t("battery_limit_desc_unsupported").to_string();
+    }
+    if !st.enabled {
+        return i18n::t("battery_limit_desc_off").to_string();
+    }
+    if st.bypass {
+        return i18n::t("battery_limit_desc_bypass")
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s);
+    }
+    if !st.ac_online {
+        return i18n::t("battery_limit_desc_battery")
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s);
+    }
+    if st.native_only {
+        return i18n::t("battery_limit_desc_native").replace("{stop}", &stop_s);
+    }
+    if st.limiter_state == "charging" {
+        return match st.cap {
+            Some(c) if u32::from(c) > st.start && u32::from(c) < st.stop => {
+                i18n::t("battery_limit_desc_deadband_charge")
+                    .replace("{cap}", &c.to_string())
+                    .replace("{start}", &start_s)
+                    .replace("{stop}", &stop_s)
+            }
+            Some(c) if u32::from(c) <= st.start => i18n::t("battery_limit_desc_below_charge")
+                .replace("{cap}", &c.to_string())
+                .replace("{start}", &start_s)
+                .replace("{stop}", &stop_s),
+            _ => i18n::t("battery_limit_desc_charging_range")
+                .replace("{start}", &start_s)
+                .replace("{stop}", &stop_s),
+        };
+    }
+    match st.cap {
+        Some(c) if u32::from(c) >= st.stop => i18n::t("battery_limit_desc_at_stop")
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s),
+        Some(c) if u32::from(c) >= st.start => i18n::t("battery_limit_desc_deadband_limit")
+            .replace("{cap}", &c.to_string())
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s),
+        Some(c) => i18n::t("battery_limit_desc_paused_below")
+            .replace("{cap}", &c.to_string())
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s),
+        None => i18n::t("battery_limit_desc_paused_range")
+            .replace("{start}", &start_s)
+            .replace("{stop}", &stop_s),
+    }
+}
+
+fn format_battery_source_text(
+    ac_online: bool,
+    charge_limit_pct: Option<u32>,
+    st: &BatteryLimitViewState,
+) -> String {
+    let src_base = if ac_online {
+        i18n::t("mon_ac_adapter")
+    } else {
+        i18n::t("mon_on_battery")
+    };
+    if !st.shows_band() {
+        if let Some(lim) = charge_limit_pct {
+            return format!("{} ({}: {}%)", src_base, i18n::t("mon_charge_limit"), lim);
+        }
+    }
+    src_base.to_string()
+}
+
+fn rounded_rect(cr: &gtk::cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let rad = r.min(w / 2.0).min(h / 2.0);
+    let q = std::f64::consts::FRAC_PI_2;
+    cr.new_sub_path();
+    cr.arc(x + w - rad, y + rad, rad, -q, 0.0);
+    cr.arc(x + w - rad, y + h - rad, rad, 0.0, q);
+    cr.arc(x + rad, y + h - rad, rad, q, 2.0 * q);
+    cr.arc(x + rad, y + rad, rad, 2.0 * q, 3.0 * q);
+    cr.close_path();
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BulletLabelKind {
+    Start,
+    Stop,
+    Combined,
+    Edge,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct PlacedBulletLabel {
+    kind: BulletLabelKind,
+    text: String,
+    left: f64,
+    right: f64,
+}
+
+fn layout_bullet_labels(
+    start_pct: u32,
+    stop_pct: u32,
+    track_w: f64,
+    measure: impl Fn(&str) -> f64,
+) -> Vec<PlacedBulletLabel> {
+    let pct_to_x = |p: f64| (p.clamp(0.0, 100.0) / 100.0) * track_w;
+    let x_start = pct_to_x(start_pct as f64);
+    let x_stop = pct_to_x(stop_pct as f64);
+    let place = |text: &str, cx: f64| -> (f64, f64) {
+        let tw = measure(text).max(0.0);
+        let lx = (cx - tw / 2.0).clamp(0.0, (track_w - tw).max(0.0));
+        (lx, lx + tw)
+    };
+    let mut out: Vec<PlacedBulletLabel> = Vec::with_capacity(4);
+    let pad = 4.0;
+    let mut try_push = |kind: BulletLabelKind, text: String, cx: f64| {
+        let (left, right) = place(&text, cx);
+        let collides = out
+            .iter()
+            .any(|p| !(right + pad <= p.left || left >= p.right + pad));
+        if !collides {
+            out.push(PlacedBulletLabel {
+                kind,
+                text,
+                left,
+                right,
+            });
+        }
+    };
+
+    let start_txt = format!("{start_pct}%");
+    let stop_txt = format!("{stop_pct}%");
+    let (_, start_r) = place(&start_txt, x_start);
+    let (stop_l, _) = place(&stop_txt, x_stop);
+    if start_r + pad > stop_l {
+        try_push(
+            BulletLabelKind::Combined,
+            format!("{start_pct}–{stop_pct}%"),
+            (x_start + x_stop) / 2.0,
+        );
+    } else {
+        try_push(BulletLabelKind::Stop, stop_txt, x_stop);
+        try_push(BulletLabelKind::Start, start_txt, x_start);
+    }
+    try_push(BulletLabelKind::Edge, "0%".to_string(), 0.0);
+    try_push(BulletLabelKind::Edge, "100%".to_string(), track_w);
+    out
+}
+
+fn render_battery_bullet_bar(
+    cr: &gtk::cairo::Context,
+    w: i32,
+    h: i32,
+    st: &BatteryLimitViewState,
+    dark: bool,
+    fg: (f64, f64, f64),
+    bg: (f64, f64, f64),
+) {
+    if w < 120 || h < 16 {
+        return;
+    }
+    let cap = st.cap;
+    let start_pct = st.start;
+    let stop_pct = st.stop;
+    let show_band = st.shows_band();
+    let track_w = w as f64;
+    let track_y = if show_band { 6.0 } else { 5.0 };
+    let track_h = 10.0;
+    let track_r = 5.0;
+    let pct_to_x = |p: f64| (p.clamp(0.0, 100.0) / 100.0) * track_w;
+
+    // 1. Track background (exact full width [0, w] so fill and ticks share one origin).
+    rounded_rect(cr, 0.0, track_y, track_w, track_h, track_r);
+    if dark {
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.12);
+    } else {
+        cr.set_source_rgba(0.0, 0.0, 0.0, 0.10);
+    }
+    let _ = cr.fill();
+
+    let x_start = pct_to_x(start_pct as f64);
+    let x_stop = pct_to_x(stop_pct as f64);
+    let band_w = (x_stop - x_start).max(2.0);
+    let band_y = track_y - 2.0;
+    let band_h = track_h + 4.0;
+
+    // 2. Deadband tint strictly underneath the charge fill so the bar stays pure green.
+    if show_band {
+        rounded_rect(cr, x_start, band_y, band_w, band_h, 2.0);
+        if dark {
+            cr.set_source_rgba(0.68, 0.58, 0.98, 0.30);
+        } else {
+            cr.set_source_rgba(0.41, 0.32, 0.65, 0.20);
+        }
+        let _ = cr.fill();
+    }
+
+    // 3. Charge fill clipped to the rounded track.
+    if let Some(c) = cap {
+        let fill_w = pct_to_x(c as f64);
+        if fill_w > 0.5 {
+            let _ = cr.save();
+            rounded_rect(cr, 0.0, track_y, track_w, track_h, track_r);
+            cr.clip();
+            if c < 20 {
+                cr.set_source_rgba(0.94, 0.27, 0.27, 1.0);
+            } else if dark {
+                cr.set_source_rgba(0.18, 0.78, 0.44, 1.0);
+            } else {
+                cr.set_source_rgba(0.10, 0.64, 0.33, 1.0);
+            }
+            cr.rectangle(0.0, track_y, fill_w, track_h);
+            let _ = cr.fill();
+            let _ = cr.restore();
+        }
+    }
+
+    if !show_band {
+        return;
+    }
+
+    // 4. Thin dashed deadband outline on top (does not tint the fill).
+    cr.set_dash(&[3.0, 2.0], 0.0);
+    cr.set_line_width(1.0);
+    if dark {
+        cr.set_source_rgba(0.76, 0.68, 1.0, 0.85);
+    } else {
+        cr.set_source_rgba(0.34, 0.25, 0.59, 0.65);
+    }
+    cr.rectangle(x_start, band_y, band_w, band_h);
+    let _ = cr.stroke();
+    cr.set_dash(&[], 0.0);
+
+    // 5. Cased vertical ticks: draw both casings first so tight gaps (1%) keep both cores crisp.
+    cr.set_line_width(4.0);
+    cr.set_source_rgba(bg.0, bg.1, bg.2, 0.96);
+    for tx in [x_start, x_stop] {
+        cr.move_to(tx, track_y - 4.0);
+        cr.line_to(tx, track_y + track_h + 4.0);
+        let _ = cr.stroke();
+    }
+
+    cr.set_line_width(2.0);
+    if dark {
+        cr.set_source_rgba(0.98, 0.75, 0.14, 0.98);
+    } else {
+        cr.set_source_rgba(0.85, 0.47, 0.02, 0.98);
+    }
+    cr.move_to(x_start, track_y - 4.0);
+    cr.line_to(x_start, track_y + track_h + 4.0);
+    let _ = cr.stroke();
+
+    if dark {
+        cr.set_source_rgba(0.77, 0.71, 0.99, 0.98);
+    } else {
+        cr.set_source_rgba(0.36, 0.13, 0.71, 0.98);
+    }
+    cr.move_to(x_stop, track_y - 4.0);
+    cr.line_to(x_stop, track_y + track_h + 4.0);
+    let _ = cr.stroke();
+
+    if h < 30 {
+        return;
+    }
+
+    // 6. Scale labels directly below the shared track with bbox collision culling.
+    let label_y = 32.0;
+    cr.set_font_size(10.5);
+    let edge_alpha = if dark { 0.65 } else { 0.62 };
+    let start_col = if dark {
+        (0.99, 0.90, 0.54)
+    } else {
+        (0.57, 0.25, 0.05)
+    };
+    let stop_col = if dark {
+        (0.87, 0.84, 1.00)
+    } else {
+        (0.30, 0.11, 0.58)
+    };
+    let labels = layout_bullet_labels(start_pct, stop_pct, track_w, |text| {
+        cr.text_extents(text)
+            .map(|e| e.width().max(e.x_advance()))
+            .unwrap_or(0.0)
+    });
+    for lbl in labels {
+        let (col, alpha) = match lbl.kind {
+            BulletLabelKind::Start => (start_col, 0.98),
+            BulletLabelKind::Stop | BulletLabelKind::Combined => (stop_col, 0.98),
+            BulletLabelKind::Edge => (fg, edge_alpha),
+        };
+        cr.set_source_rgba(col.0, col.1, col.2, alpha);
+        cr.move_to(lbl.left, label_y);
+        let _ = cr.show_text(&lbl.text);
+    }
+}
+
+fn draw_battery_bullet_bar(
+    widget: &gtk::DrawingArea,
+    cr: &gtk::cairo::Context,
+    w: i32,
+    h: i32,
+    st: &BatteryLimitViewState,
+) {
+    let fg_rgba = widget.color();
+    let fg = (
+        fg_rgba.red() as f64,
+        fg_rgba.green() as f64,
+        fg_rgba.blue() as f64,
+    );
+    let dark = (0.299 * fg.0 + 0.587 * fg.1 + 0.114 * fg.2) > 0.5;
+    let bg = if dark {
+        (0.188, 0.180, 0.200)
+    } else {
+        (0.949, 0.933, 0.953)
+    };
+    render_battery_bullet_bar(cr, w, h, st, dark, fg, bg);
+}
+
 pub fn build_battery_page() -> gtk::Box {
     let mut init_battery_care = false;
     let mut init_battery_stop = 80.0_f64;
@@ -199,11 +543,35 @@ pub fn build_battery_page() -> gtk::Box {
     bat_head.append(&bat_charge_lbl);
     bat_panel.append(&bat_head);
 
-    let bat_bar = gtk::ProgressBar::builder()
-        .fraction(0.0)
-        .css_classes(["os-prog-bat", "os-storage-bar"])
+    let bat_view_state = Rc::new(RefCell::new(BatteryLimitViewState {
+        supported: true,
+        enabled: init_battery_care,
+        bypass: false,
+        native_only: false,
+        off_hold_supported: true,
+        limiter_state: if init_battery_care {
+            "limiting".to_string()
+        } else {
+            "disabled".to_string()
+        },
+        stop: (init_battery_stop.round() as u32).clamp(50, 95),
+        start: (init_battery_start.round() as u32).clamp(20, 94),
+        cap: None,
+        ac_online: true,
+    }));
+
+    let bat_bullet_area = gtk::DrawingArea::builder()
+        .content_height(if init_battery_care { 38 } else { 20 })
+        .hexpand(true)
         .build();
-    bat_panel.append(&bat_bar);
+    {
+        let st_ref = bat_view_state.clone();
+        bat_bullet_area.set_draw_func(move |widget, cr, w, h| {
+            let st = st_ref.borrow();
+            draw_battery_bullet_bar(widget, cr, w, h, &st);
+        });
+    }
+    bat_panel.append(&bat_bullet_area);
 
     let make_bat_stat = |label: &str| -> (gtk::Box, gtk::Label) {
         let col = gtk::Box::builder()
@@ -268,88 +636,6 @@ pub fn build_battery_page() -> gtk::Box {
     bat_panel.append(&history.widget);
     page.append(&bat_panel);
 
-    crate::daemon_client::subscribe_telemetry(move |stats| {
-        history.update(stats.battery.as_ref());
-        if let Some(ref bat) = stats.battery {
-            bat_panel.set_visible(true);
-            bat_charge_lbl.set_label(&format!("{}%", bat.charge_pct));
-            bat_bar.set_fraction((bat.charge_pct as f64 / 100.0).clamp(0.0, 1.0));
-            if bat.charge_pct < 20 {
-                bat_bar.remove_css_class("os-prog-bat");
-                bat_bar.add_css_class("os-prog-bat-low");
-            } else {
-                bat_bar.remove_css_class("os-prog-bat-low");
-                bat_bar.add_css_class("os-prog-bat");
-            }
-
-            bat_status_pill.set_label(crate::monitoring::format_battery_status_short(bat.status));
-            let badge_cls = match bat.status {
-                omen_types::BatteryStatus::Charging | omen_types::BatteryStatus::Full => "badge-ok",
-                omen_types::BatteryStatus::Discharging if bat.charge_pct < 20 => "badge-err",
-                omen_types::BatteryStatus::Discharging => "badge-warn",
-                _ => "badge-neutral",
-            };
-            bat_status_pill.set_css_classes(&[badge_cls]);
-
-            match (bat.energy_now_wh, bat.energy_full_wh) {
-                (Some(now), Some(full)) => {
-                    bat_wh_lbl.set_label(&format!("{:.1} / {:.1} Wh", now, full));
-                }
-                _ => bat_wh_lbl.set_label(""),
-            }
-
-            if let Some(h) = bat.health_pct {
-                let cap = match (bat.energy_full_wh, bat.energy_design_wh) {
-                    (Some(f), Some(d)) => format!(" ({:.1} / {:.1} Wh)", f, d),
-                    _ => String::new(),
-                };
-                bat_health_val.set_label(&format!("{:.1}%{}", h, cap));
-            } else {
-                bat_health_val.set_label("──");
-            }
-
-            if let Some(cycles) = bat.cycle_count {
-                bat_cycles_val.set_label(&cycles.to_string());
-            } else {
-                bat_cycles_val.set_label("──");
-            }
-
-            let pwr_str = if bat.power_w > 0.0 {
-                format!("{:.1} W", bat.power_w)
-            } else {
-                "0.0 W".to_string()
-            };
-            let volt_str = bat
-                .voltage_v
-                .map(|v| format!(" · {:.2} V", v))
-                .unwrap_or_default();
-            bat_power_val.set_label(&format!("{}{}", pwr_str, volt_str));
-            bat_time_val.set_label(
-                crate::monitoring::format_battery_time(bat)
-                    .as_deref()
-                    .unwrap_or("──"),
-            );
-
-            let src_base = if bat.ac_online {
-                i18n::t("mon_ac_adapter")
-            } else {
-                i18n::t("mon_on_battery")
-            };
-            if let Some(lim) = bat.charge_limit_pct {
-                bat_src_val.set_label(&format!(
-                    "{} ({}: {}%)",
-                    src_base,
-                    i18n::t("mon_charge_limit"),
-                    lim
-                ));
-            } else {
-                bat_src_val.set_label(src_base);
-            }
-        } else {
-            bat_panel.set_visible(false);
-        }
-    });
-
     // ── Battery Charge Limiter (Top) ─────────────────────────
     let bat_status_badge = gtk::Label::builder()
         .label(if init_battery_care {
@@ -365,19 +651,137 @@ pub fn build_battery_page() -> gtk::Box {
         .valign(gtk::Align::Center)
         .build();
 
+    let bat_src_limit_pct: Rc<std::cell::Cell<Option<u32>>> = Rc::new(std::cell::Cell::new(None));
     let bat_group = adw::PreferencesGroup::builder()
         .title(i18n::t("battery_limit_group"))
         .header_suffix(&bat_status_badge)
         .build();
+    bat_group.set_description(Some(&format_battery_limit_description(
+        &bat_view_state.borrow(),
+    )));
 
-    let bat_sub = if !specs.battery_spec.is_empty() {
-        format!("{} ({})", i18n::t("battery_care_sub"), specs.battery_spec)
-    } else {
-        i18n::t("battery_care_sub").to_string()
+    let refresh_bat_feedback = {
+        let st_ref = bat_view_state.clone();
+        let grp = bat_group.clone();
+        let badge = bat_status_badge.clone();
+        let bullet_area = bat_bullet_area.clone();
+        let src_lbl = bat_src_val.clone();
+        let src_lim = bat_src_limit_pct.clone();
+        Rc::new(move || {
+            let st = st_ref.borrow();
+            if !st.supported {
+                badge.set_label(i18n::t("battery_limit_status_unsupported"));
+                badge.set_css_classes(&["badge-warn"]);
+            } else if !st.enabled {
+                badge.set_label(i18n::t("battery_limit_status_off"));
+                badge.set_css_classes(&["badge-neutral"]);
+            } else if st.bypass {
+                badge.set_label(i18n::t("battery_limit_status_bypassed"));
+                badge.set_css_classes(&["badge-accent"]);
+            } else if st.limiter_state == "charging" {
+                badge.set_label(i18n::t("battery_limit_status_charging"));
+                badge.set_css_classes(&["badge-accent"]);
+            } else {
+                badge.set_label(i18n::t("battery_limit_status_limiting"));
+                badge.set_css_classes(&["badge-ok"]);
+            }
+
+            let desc = format_battery_limit_description(&st);
+            grp.set_description(Some(&desc));
+            bullet_area.set_tooltip_text(Some(&desc));
+
+            let want_h = if st.shows_band() { 38 } else { 20 };
+            if bullet_area.content_height() != want_h {
+                bullet_area.set_content_height(want_h);
+            }
+            bullet_area.queue_draw();
+
+            src_lbl.set_label(&format_battery_source_text(
+                st.ac_online,
+                src_lim.get(),
+                &st,
+            ));
+        })
     };
+    refresh_bat_feedback();
+
+    {
+        let st_ref = bat_view_state.clone();
+        let src_lim = bat_src_limit_pct.clone();
+        let refresh = refresh_bat_feedback.clone();
+        crate::daemon_client::subscribe_telemetry(move |stats| {
+            history.update(stats.battery.as_ref());
+            if let Some(ref bat) = stats.battery {
+                bat_panel.set_visible(true);
+                bat_charge_lbl.set_label(&format!("{}%", bat.charge_pct));
+
+                bat_status_pill
+                    .set_label(crate::monitoring::format_battery_status_short(bat.status));
+                let badge_cls = match bat.status {
+                    omen_types::BatteryStatus::Charging | omen_types::BatteryStatus::Full => {
+                        "badge-ok"
+                    }
+                    omen_types::BatteryStatus::Discharging if bat.charge_pct < 20 => "badge-err",
+                    omen_types::BatteryStatus::Discharging => "badge-warn",
+                    _ => "badge-neutral",
+                };
+                bat_status_pill.set_css_classes(&[badge_cls]);
+
+                match (bat.energy_now_wh, bat.energy_full_wh) {
+                    (Some(now), Some(full)) => {
+                        bat_wh_lbl.set_label(&format!("{:.1} / {:.1} Wh", now, full));
+                    }
+                    _ => bat_wh_lbl.set_label(""),
+                }
+
+                if let Some(h) = bat.health_pct {
+                    let cap = match (bat.energy_full_wh, bat.energy_design_wh) {
+                        (Some(f), Some(d)) => format!(" ({:.1} / {:.1} Wh)", f, d),
+                        _ => String::new(),
+                    };
+                    bat_health_val.set_label(&format!("{:.1}%{}", h, cap));
+                } else {
+                    bat_health_val.set_label("──");
+                }
+
+                if let Some(cycles) = bat.cycle_count {
+                    bat_cycles_val.set_label(&cycles.to_string());
+                } else {
+                    bat_cycles_val.set_label("──");
+                }
+
+                let pwr_str = if bat.power_w > 0.0 {
+                    format!("{:.1} W", bat.power_w)
+                } else {
+                    "0.0 W".to_string()
+                };
+                let volt_str = bat
+                    .voltage_v
+                    .map(|v| format!(" · {:.2} V", v))
+                    .unwrap_or_default();
+                bat_power_val.set_label(&format!("{}{}", pwr_str, volt_str));
+                bat_time_val.set_label(
+                    crate::monitoring::format_battery_time(bat)
+                        .as_deref()
+                        .unwrap_or("──"),
+                );
+
+                {
+                    let mut st = st_ref.borrow_mut();
+                    st.cap = Some(bat.charge_pct);
+                    st.ac_online = bat.ac_online;
+                }
+                src_lim.set(bat.charge_limit_pct.map(|v| v as u32));
+                refresh();
+            } else {
+                bat_panel.set_visible(false);
+            }
+        });
+    }
+
     let battery_row = adw::SwitchRow::builder()
         .title(i18n::t("battery_care"))
-        .subtitle(&bat_sub)
+        .subtitle(i18n::t("battery_care_sub"))
         .build();
     battery_row.add_prefix(&bat_row_icon("os-battery-symbolic"));
     battery_row.set_active(init_battery_care);
@@ -458,6 +862,15 @@ pub fn build_battery_page() -> gtk::Box {
 
     let syncing_battery = Rc::new(std::cell::Cell::new(false));
     let bat_debounce_timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
+    let bat_write_in_flight = Rc::new(std::cell::Cell::new(0u32));
+    let bat_state_gen = Rc::new(std::cell::Cell::new(0u64));
+
+    struct InFlightGuard(Rc<std::cell::Cell<u32>>);
+    impl Drop for InFlightGuard {
+        fn drop(&mut self) {
+            self.0.set(self.0.get().saturating_sub(1));
+        }
+    }
 
     let update_bat_ui = {
         let stop_r = stop_row.clone();
@@ -467,30 +880,44 @@ pub fn build_battery_page() -> gtk::Box {
         let native_flag = native_only.clone();
         let hold_ok = off_hold_supported.clone();
         let byp_r = bypass_row.clone();
-        let badge = bat_status_badge.clone();
         let bat_sw = battery_row.clone();
+        let stop_sp = stop_spin.clone();
+        let start_sp = start_spin.clone();
+        let st_ref = bat_view_state.clone();
+        let refresh = refresh_bat_feedback.clone();
         Rc::new(move || {
             let supported = sup_flag.get();
             let active = supported && bat_sw.is_active();
+            let is_native = native_flag.get();
+            let hold_sup = hold_ok.get();
             let byp = byp_r.is_active();
             bat_sw.set_sensitive(supported);
             stop_r.set_sensitive(active);
-            start_r.set_sensitive(active && !native_flag.get());
-            hold_r.set_sensitive(active && !native_flag.get() && hold_ok.get());
-            byp_r.set_sensitive(active);
-            if !supported {
-                badge.set_label(i18n::t("battery_limit_status_unsupported"));
-                badge.set_css_classes(&["badge-warn"]);
-            } else if !active {
-                badge.set_label(i18n::t("battery_limit_status_off"));
-                badge.set_css_classes(&["badge-neutral"]);
-            } else if byp {
-                badge.set_label(i18n::t("battery_limit_status_bypassed"));
-                badge.set_css_classes(&["badge-accent"]);
+            start_r.set_sensitive(active && !is_native);
+            start_r.set_subtitle(if is_native {
+                i18n::t("battery_limit_start_sub_native")
             } else {
-                badge.set_label(i18n::t("battery_limit_status_limiting"));
-                badge.set_css_classes(&["badge-ok"]);
+                i18n::t("battery_limit_start_sub")
+            });
+            hold_r.set_subtitle(if hold_sup {
+                i18n::t("battery_limit_off_hold_sub")
+            } else {
+                i18n::t("battery_limit_off_hold_unsupported")
+            });
+            hold_r.set_sensitive(active && !is_native && hold_sup);
+            byp_r.set_sensitive(active);
+            {
+                let mut st = st_ref.borrow_mut();
+                st.supported = supported;
+                st.enabled = active;
+                st.bypass = byp;
+                st.native_only = is_native;
+                st.off_hold_supported = hold_sup;
+                st.stop = (stop_sp.value().round() as u32).clamp(50, 95);
+                st.start =
+                    (start_sp.value().round() as u32).clamp(20, st.stop.saturating_sub(1).max(20));
             }
+            refresh();
         })
     };
 
@@ -508,7 +935,8 @@ pub fn build_battery_page() -> gtk::Box {
         let native_flag = native_only.clone();
         let hold_ok = off_hold_supported.clone();
         let byp_r = bypass_row.clone();
-        let badge = bat_status_badge.clone();
+        let st_ref = bat_view_state.clone();
+        let refresh = refresh_bat_feedback.clone();
         Rc::new(move |val: &serde_json::Value| {
             let supported = val
                 .get("supported")
@@ -566,28 +994,31 @@ pub fn build_battery_page() -> gtk::Box {
             bat_sw.set_sensitive(supported);
             stop_r.set_sensitive(supported && enabled);
             start_r.set_sensitive(supported && enabled && !is_native);
-            if !off_hold_sup {
-                hold_r.set_subtitle(i18n::t("battery_limit_off_hold_unsupported"));
-            }
+            start_r.set_subtitle(if is_native {
+                i18n::t("battery_limit_start_sub_native")
+            } else {
+                i18n::t("battery_limit_start_sub")
+            });
+            hold_r.set_subtitle(if off_hold_sup {
+                i18n::t("battery_limit_off_hold_sub")
+            } else {
+                i18n::t("battery_limit_off_hold_unsupported")
+            });
             hold_r.set_sensitive(supported && enabled && !is_native && off_hold_sup);
             byp_r.set_sensitive(supported && enabled);
 
-            if !supported {
-                badge.set_label(i18n::t("battery_limit_status_unsupported"));
-                badge.set_css_classes(&["badge-warn"]);
-            } else if !enabled {
-                badge.set_label(i18n::t("battery_limit_status_off"));
-                badge.set_css_classes(&["badge-neutral"]);
-            } else if bypass {
-                badge.set_label(i18n::t("battery_limit_status_bypassed"));
-                badge.set_css_classes(&["badge-accent"]);
-            } else if lim_state == "charging" {
-                badge.set_label(i18n::t("battery_limit_status_charging"));
-                badge.set_css_classes(&["badge-accent"]);
-            } else {
-                badge.set_label(i18n::t("battery_limit_status_limiting"));
-                badge.set_css_classes(&["badge-ok"]);
+            {
+                let mut st = st_ref.borrow_mut();
+                st.supported = supported;
+                st.enabled = enabled;
+                st.bypass = bypass;
+                st.native_only = is_native;
+                st.off_hold_supported = off_hold_sup;
+                st.limiter_state = lim_state.to_string();
+                st.stop = stop.round() as u32;
+                st.start = start.round() as u32;
             }
+            refresh();
         })
     };
 
@@ -599,6 +1030,8 @@ pub fn build_battery_page() -> gtk::Box {
         let ui = update_bat_ui.clone();
         let guard = syncing_battery.clone();
         let apply_state = apply_bat_state.clone();
+        let in_flight_outer = bat_write_in_flight.clone();
+        let gen_outer = bat_state_gen.clone();
         Rc::new(move || {
             if guard.get() {
                 return;
@@ -617,7 +1050,13 @@ pub fn build_battery_page() -> gtk::Box {
             save_battery_settings(enabled, stop_v as f64, start_v as f64, off_hold);
             ui();
             let apply_after = apply_state.clone();
+            let in_flight = in_flight_outer.clone();
+            let gen_ref = gen_outer.clone();
+            let my_gen = gen_ref.get().wrapping_add(1);
+            gen_ref.set(my_gen);
+            in_flight.set(in_flight.get().saturating_add(1));
             glib::spawn_future_local(async move {
+                let _guard = InFlightGuard(in_flight);
                 if crate::daemon_client::set_battery_limit_config_async(
                     enabled, stop_v, start_v, off_hold,
                 )
@@ -627,8 +1066,11 @@ pub fn build_battery_page() -> gtk::Box {
                     if let Ok(state_json) =
                         crate::daemon_client::get_battery_limit_state_async().await
                     {
-                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&state_json) {
-                            apply_after(&val);
+                        if gen_ref.get() == my_gen {
+                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&state_json)
+                            {
+                                apply_after(&val);
+                            }
                         }
                     }
                 }
@@ -716,6 +1158,8 @@ pub fn build_battery_page() -> gtk::Box {
         let guard = syncing_battery.clone();
         let ui = update_bat_ui.clone();
         let apply_after = apply_bat_state.clone();
+        let in_flight_outer = bat_write_in_flight.clone();
+        let gen_outer = bat_state_gen.clone();
         bypass_row.connect_active_notify(move |r| {
             if guard.get() {
                 return;
@@ -723,7 +1167,13 @@ pub fn build_battery_page() -> gtk::Box {
             ui();
             let active = r.is_active();
             let apply_done = apply_after.clone();
+            let in_flight = in_flight_outer.clone();
+            let gen_ref = gen_outer.clone();
+            let my_gen = gen_ref.get().wrapping_add(1);
+            gen_ref.set(my_gen);
+            in_flight.set(in_flight.get().saturating_add(1));
             glib::spawn_future_local(async move {
+                let _guard = InFlightGuard(in_flight);
                 if crate::daemon_client::set_battery_bypass_async(active)
                     .await
                     .is_ok()
@@ -731,8 +1181,11 @@ pub fn build_battery_page() -> gtk::Box {
                     if let Ok(state_json) =
                         crate::daemon_client::get_battery_limit_state_async().await
                     {
-                        if let Ok(val) = serde_json::from_str::<serde_json::Value>(&state_json) {
-                            apply_done(&val);
+                        if gen_ref.get() == my_gen {
+                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&state_json)
+                            {
+                                apply_done(&val);
+                            }
                         }
                     }
                 }
@@ -751,20 +1204,28 @@ pub fn build_battery_page() -> gtk::Box {
 
         let weak_group = bat_group.downgrade();
         let timer_ref = bat_debounce_timer.clone();
+        let in_flight_ref = bat_write_in_flight.clone();
+        let gen_ref = bat_state_gen.clone();
         let apply_poll = apply_bat_state.clone();
         glib::timeout_add_local(std::time::Duration::from_secs(10), move || {
             if weak_group.upgrade().is_none() {
                 return glib::ControlFlow::Break;
             }
-            if timer_ref.borrow().is_some() {
+            if timer_ref.borrow().is_some() || in_flight_ref.get() > 0 {
                 return glib::ControlFlow::Continue;
             }
             let apply_done = apply_poll.clone();
             let timer_inner = timer_ref.clone();
+            let in_flight_inner = in_flight_ref.clone();
+            let gen_inner = gen_ref.clone();
+            let poll_gen = gen_ref.get();
             glib::spawn_future_local(async move {
                 if let Ok(state_json) = crate::daemon_client::get_battery_limit_state_async().await
                 {
-                    if timer_inner.borrow().is_none() {
+                    if timer_inner.borrow().is_none()
+                        && in_flight_inner.get() == 0
+                        && gen_inner.get() == poll_gen
+                    {
                         if let Ok(val) = serde_json::from_str::<serde_json::Value>(&state_json) {
                             apply_done(&val);
                         }
@@ -1742,5 +2203,385 @@ mod tests {
         assert!(bios_banner(true, None).contains(reboot));
         assert!(!bios_banner(false, None).contains(reboot));
         assert!(bios_banner(false, None).contains(i18n::t("uv_bios_desc")));
+    }
+
+    #[test]
+    fn battery_limit_description_covers_deadband_and_edge_states() {
+        let mut st = BatteryLimitViewState {
+            supported: true,
+            enabled: true,
+            bypass: false,
+            native_only: false,
+            off_hold_supported: true,
+            limiter_state: "limiting".to_string(),
+            stop: 85,
+            start: 70,
+            cap: Some(80),
+            ac_online: true,
+        };
+        let deadband_lim = format_battery_limit_description(&st);
+        assert!(
+            deadband_lim.contains("80%")
+                && deadband_lim.contains("70%")
+                && deadband_lim.contains("85%")
+        );
+
+        st.cap = None;
+        let paused_no_cap = format_battery_limit_description(&st);
+        assert!(paused_no_cap.contains("70%") && paused_no_cap.contains("85%"));
+
+        st.cap = Some(85);
+        assert!(format_battery_limit_description(&st).contains("85%"));
+
+        st.limiter_state = "charging".to_string();
+        st.cap = Some(84);
+        let deadband_chg = format_battery_limit_description(&st);
+        assert!(
+            deadband_chg.contains("84%")
+                && deadband_chg.contains("85%")
+                && deadband_chg.contains("70%")
+        );
+
+        st.cap = Some(65);
+        let below_chg = format_battery_limit_description(&st);
+        assert!(below_chg.contains("65%") && below_chg.contains("85%"));
+
+        st.cap = None;
+        let chg_no_cap = format_battery_limit_description(&st);
+        assert!(
+            chg_no_cap
+                == i18n::t("battery_limit_desc_charging_range")
+                    .replace("{start}", "70")
+                    .replace("{stop}", "85")
+        );
+
+        st.cap = Some(86);
+        let chg_above = format_battery_limit_description(&st);
+        assert!(!chg_above.contains("86%") && chg_above.contains("85%"));
+
+        st.limiter_state = "limiting".to_string();
+        st.cap = Some(68);
+        let paused_below = format_battery_limit_description(&st);
+        assert!(paused_below.contains("68%") && paused_below.contains("70%"));
+        assert!(!paused_below.contains("deadband") && !paused_below.contains("缓冲区间"));
+
+        st.ac_online = false;
+        assert!(format_battery_limit_description(&st).contains("70%"));
+
+        st.ac_online = true;
+        st.native_only = true;
+        assert!(format_battery_limit_description(&st).contains("85%"));
+        assert!(!st.shows_band());
+
+        st.native_only = false;
+        st.bypass = true;
+        assert!(format_battery_limit_description(&st).contains("100%"));
+
+        st.bypass = false;
+        st.enabled = false;
+        assert!(format_battery_limit_description(&st).contains("100%"));
+
+        st.supported = false;
+        assert_eq!(
+            format_battery_limit_description(&st),
+            i18n::t("battery_limit_desc_unsupported")
+        );
+    }
+
+    #[test]
+    fn bullet_bar_labels_never_overlap_across_widths_and_gaps() {
+        let approx_width = |s: &str| s.chars().count() as f64 * 6.5;
+        let cases = [
+            (70, 85),
+            (80, 85),
+            (84, 85),
+            (85, 95),
+            (20, 50),
+            (20, 21),
+            (94, 95),
+        ];
+        for width in [200.0, 360.0, 500.0, 650.0, 800.0] {
+            for (start, stop) in cases {
+                let labels = layout_bullet_labels(start, stop, width, approx_width);
+                assert!(!labels.is_empty());
+                for (i, a) in labels.iter().enumerate() {
+                    assert!(a.left >= -0.01 && a.right <= width + 0.01);
+                    for b in &labels[i + 1..] {
+                        assert!(
+                            a.right + 4.0 <= b.left || a.left >= b.right + 4.0,
+                            "overlap at w={width} {start}-{stop}: {a:?} vs {b:?}"
+                        );
+                    }
+                }
+            }
+        }
+        // At w=500 with 85-95%, 95% must win over 100%.
+        let edge_case = layout_bullet_labels(85, 95, 500.0, approx_width);
+        assert!(edge_case.iter().any(|l| l.text == "95%"));
+        assert!(!edge_case.iter().any(|l| l.text == "100%"));
+        // At w=500 with 84-85%, start and stop merge into a single combined label.
+        let tight = layout_bullet_labels(84, 85, 500.0, approx_width);
+        assert!(tight.iter().any(|l| l.kind == BulletLabelKind::Combined));
+    }
+
+    #[test]
+    fn bullet_bar_render_keeps_green_fill_pure_and_writes_optional_sheet() {
+        let pixel_rgb = |surf: &mut gtk::cairo::ImageSurface, x: i32, y: i32| -> (u8, u8, u8) {
+            let stride = surf.stride() as usize;
+            let data = surf.data().unwrap();
+            let idx = y as usize * stride + x as usize * 4;
+            // ARgb32 is native-endian BGRA on little-endian hosts.
+            (data[idx + 2], data[idx + 1], data[idx])
+        };
+
+        for dark in [false, true] {
+            let fg = if dark {
+                (0.93, 0.93, 0.94)
+            } else {
+                (0.14, 0.14, 0.16)
+            };
+            let bg = if dark {
+                (0.188, 0.180, 0.200)
+            } else {
+                (0.949, 0.933, 0.953)
+            };
+
+            let st_full = BatteryLimitViewState {
+                supported: true,
+                enabled: true,
+                bypass: false,
+                native_only: false,
+                off_hold_supported: true,
+                limiter_state: "limiting".to_string(),
+                stop: 85,
+                start: 70,
+                cap: Some(85),
+                ac_online: true,
+            };
+            let mut s_full = gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 500, 38)
+                .expect("create surface");
+            {
+                let cr = gtk::cairo::Context::new(&s_full).expect("create context");
+                cr.set_source_rgb(bg.0, bg.1, bg.2);
+                cr.paint().expect("paint bg");
+                render_battery_bullet_bar(&cr, 500, 38, &st_full, dark, fg, bg);
+            }
+            // Pure green fill at x=30% and inside 70-85% deadband at x=77% must match identically.
+            assert_eq!(
+                pixel_rgb(&mut s_full, 150, 11),
+                pixel_rgb(&mut s_full, 385, 11)
+            );
+            // Tick casing at x=70% (350) must clearly differ from adjacent pure green (340).
+            assert_ne!(
+                pixel_rgb(&mut s_full, 350, 11),
+                pixel_rgb(&mut s_full, 340, 11)
+            );
+
+            // At cap=80% inside 70-85%, empty deadband (82%) must differ from plain empty track (92%).
+            let mut st_dead = st_full;
+            st_dead.cap = Some(80);
+            let mut s_dead = gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, 500, 38)
+                .expect("create surface");
+            {
+                let cr = gtk::cairo::Context::new(&s_dead).expect("create context");
+                cr.set_source_rgb(bg.0, bg.1, bg.2);
+                cr.paint().expect("paint bg");
+                render_battery_bullet_bar(&cr, 500, 38, &st_dead, dark, fg, bg);
+            }
+            assert_ne!(
+                pixel_rgb(&mut s_dead, 412, 11),
+                pixel_rgb(&mut s_dead, 460, 11)
+            );
+        }
+
+        if let Ok(out_path) = std::env::var("OMEN_RENDER_BULLET_SHEET") {
+            struct SheetCase<'a> {
+                label: &'a str,
+                bar_w: i32,
+                start: u32,
+                stop: u32,
+                cap: Option<u8>,
+                enabled: bool,
+            }
+            let scenarios = [
+                SheetCase {
+                    label: "70-85 @ 85% w=500",
+                    bar_w: 500,
+                    start: 70,
+                    stop: 85,
+                    cap: Some(85),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "70-85 @ 80% w=500",
+                    bar_w: 500,
+                    start: 70,
+                    stop: 85,
+                    cap: Some(80),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "80-85 @ 85% w=500",
+                    bar_w: 500,
+                    start: 80,
+                    stop: 85,
+                    cap: Some(85),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "84-85 @ 85% w=500",
+                    bar_w: 500,
+                    start: 84,
+                    stop: 85,
+                    cap: Some(85),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "85-95 @ 95% w=650",
+                    bar_w: 650,
+                    start: 85,
+                    stop: 95,
+                    cap: Some(95),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "85-95 @ 95% w=500",
+                    bar_w: 500,
+                    start: 85,
+                    stop: 95,
+                    cap: Some(95),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "85-95 @ 95% w=360",
+                    bar_w: 360,
+                    start: 85,
+                    stop: 95,
+                    cap: Some(95),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "70-85 @ 2%  w=500",
+                    bar_w: 500,
+                    start: 70,
+                    stop: 85,
+                    cap: Some(2),
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "70-85 @ None w=500",
+                    bar_w: 500,
+                    start: 70,
+                    stop: 85,
+                    cap: None,
+                    enabled: true,
+                },
+                SheetCase {
+                    label: "off   @ 85% w=500",
+                    bar_w: 500,
+                    start: 70,
+                    stop: 85,
+                    cap: Some(85),
+                    enabled: false,
+                },
+            ];
+            let sheet_w = 1380;
+            let row_h = 64;
+            let sheet_h = 46 + scenarios.len() as i32 * row_h;
+            let mut sheet =
+                gtk::cairo::ImageSurface::create(gtk::cairo::Format::ARgb32, sheet_w, sheet_h)
+                    .expect("create sheet");
+            {
+                let cr = gtk::cairo::Context::new(&sheet).expect("create ctx");
+                cr.set_source_rgb(0.10, 0.10, 0.11);
+                cr.paint().expect("paint sheet bg");
+                cr.set_source_rgb(0.92, 0.92, 0.94);
+                cr.set_font_size(12.5);
+                cr.move_to(20.0, 26.0);
+                let _ = cr.show_text(
+                    "Actual Rust render_battery_bullet_bar Contact Sheet | Light (left) vs Dark (right)",
+                );
+
+                for (idx, case) in scenarios.iter().enumerate() {
+                    let y = 44 + idx as i32 * row_h;
+                    cr.set_source_rgb(0.75, 0.76, 0.80);
+                    cr.set_font_size(11.0);
+                    cr.move_to(20.0, y as f64 + 10.0);
+                    let _ = cr.show_text(case.label);
+
+                    let st = BatteryLimitViewState {
+                        supported: true,
+                        enabled: case.enabled,
+                        bypass: false,
+                        native_only: false,
+                        off_hold_supported: true,
+                        limiter_state: "limiting".to_string(),
+                        stop: case.stop,
+                        start: case.start,
+                        cap: case.cap,
+                        ac_online: true,
+                    };
+                    let bar_h = if st.shows_band() { 38 } else { 20 };
+                    for (dark, ox) in [(false, 20.0), (true, 700.0)] {
+                        let fg = if dark {
+                            (0.93, 0.93, 0.94)
+                        } else {
+                            (0.14, 0.14, 0.16)
+                        };
+                        let bg = if dark {
+                            (0.188, 0.180, 0.200)
+                        } else {
+                            (0.949, 0.933, 0.953)
+                        };
+                        let _ = cr.save();
+                        cr.translate(ox, y as f64 + 16.0);
+                        cr.set_source_rgb(bg.0, bg.1, bg.2);
+                        cr.rectangle(-8.0, -4.0, case.bar_w as f64 + 16.0, bar_h as f64 + 8.0);
+                        let _ = cr.fill();
+                        render_battery_bullet_bar(&cr, case.bar_w, bar_h, &st, dark, fg, bg);
+                        let _ = cr.restore();
+                    }
+                }
+            }
+            use std::io::Write;
+            let stride = sheet.stride() as usize;
+            let data = sheet.data().expect("sheet pixels");
+            let mut rgb = Vec::with_capacity((sheet_w * sheet_h * 3) as usize);
+            for y in 0..sheet_h as usize {
+                for x in 0..sheet_w as usize {
+                    let i = y * stride + x * 4;
+                    rgb.push(data[i + 2]);
+                    rgb.push(data[i + 1]);
+                    rgb.push(data[i]);
+                }
+            }
+            let mut file = std::fs::File::create(out_path).expect("create ppm");
+            write!(file, "P6\n{sheet_w} {sheet_h}\n255\n").expect("write header");
+            file.write_all(&rgb).expect("write pixels");
+        }
+    }
+
+    #[test]
+    fn battery_source_text_stays_concise_without_duplicating_band() {
+        let mut st = BatteryLimitViewState {
+            supported: true,
+            enabled: true,
+            bypass: false,
+            native_only: false,
+            off_hold_supported: true,
+            limiter_state: "limiting".to_string(),
+            stop: 85,
+            start: 70,
+            cap: Some(80),
+            ac_online: true,
+        };
+        assert_eq!(
+            format_battery_source_text(true, Some(85), &st),
+            i18n::t("mon_ac_adapter")
+        );
+
+        st.native_only = true;
+        let native = format_battery_source_text(true, Some(85), &st);
+        assert!(native.contains("85%") && !native.contains("70%"));
     }
 }
