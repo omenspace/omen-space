@@ -132,6 +132,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("net_lag_off", "Desactivado"),
     ("net_lag_error", "No se pudo aplicar"),
     ("net_lag_waiting", "Esperando la red"),
+    ("net_lag_need_speed", "Indica tu velocidad y pulsa Aplicar"),
     ("nav_security", "Seguridad"),
     ("nav_section_control", "CONTROL"),
     ("nav_section_monitor", "MONITOREO"),

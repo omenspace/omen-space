@@ -133,6 +133,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("net_lag_off", "Off"),
     ("net_lag_error", "Could not apply"),
     ("net_lag_waiting", "Waiting for network"),
+    ("net_lag_need_speed", "Enter your speed, then Apply"),
     ("nav_security", "Security"),
     ("nav_section_control", "CONTROL"),
     ("nav_section_monitor", "MONITORING"),

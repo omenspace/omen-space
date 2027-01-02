@@ -133,6 +133,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("net_lag_off", "关闭"),
     ("net_lag_error", "无法应用"),
     ("net_lag_waiting", "正在等待网络"),
+    ("net_lag_need_speed", "请填写网速，然后点击应用"),
     ("nav_security", "安全"),
     ("nav_section_control", "控制"),
     ("nav_section_monitor", "监控"),

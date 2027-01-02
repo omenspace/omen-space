@@ -133,6 +133,7 @@ pub(super) const ENTRIES: &[(&str, &str)] = &[
     ("net_lag_off", "Kapalı"),
     ("net_lag_error", "Uygulanamadı"),
     ("net_lag_waiting", "Ağ bekleniyor"),
+    ("net_lag_need_speed", "Hızınızı girin, sonra Uygula"),
     ("nav_security", "Güvenlik"),
     ("nav_section_control", "KONTROL"),
     ("nav_section_monitor", "İZLEME"),

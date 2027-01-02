@@ -258,6 +258,9 @@ pub(super) fn build() -> gtk::Box {
 
     // Ignore switch notifications caused by loading the current state.
     let loading = std::rc::Rc::new(std::cell::Cell::new(true));
+    // Switched on, but no speed entered yet. The daemon still reports "off"
+    // then, which must not turn the switch back off and hide the fields.
+    let needs_speed = std::rc::Rc::new(std::cell::Cell::new(false));
 
     let show = {
         let (switch, down, up, status, loading, g_switch, g_status) = (
@@ -269,11 +272,12 @@ pub(super) fn build() -> gtk::Box {
             g_switch.clone(),
             g_status.clone(),
         );
-        let (d_switch, d_status, lag_cfg_box, g_launch) = (
+        let (d_switch, d_status, lag_cfg_box, g_launch, needs_speed) = (
             d_switch.clone(),
             d_status.clone(),
             lag_cfg_box.clone(),
             g_launch.clone(),
+            needs_speed.clone(),
         );
         // `full` also loads the bandwidth fields. The periodic refresh passes
         // false so it never overwrites a value the user is still editing.
@@ -281,20 +285,25 @@ pub(super) fn build() -> gtk::Box {
             loading.set(true);
             match res {
                 Ok(st) => {
-                    switch.set_active(st.enabled);
-                    lag_cfg_box.set_visible(st.enabled);
-                    if full {
-                        down.set_value(st.download_mbit as f64);
-                        up.set_value(st.upload_mbit as f64);
+                    if st.enabled {
+                        needs_speed.set(false);
                     }
-                    let st_cls = if !st.tools_available || st.error.is_some() {
-                        "badge-warn"
-                    } else if st.active {
-                        "badge-ok"
-                    } else {
-                        "badge-neutral"
-                    };
-                    apply_badge(&status, &status_text(&st), st_cls);
+                    if !needs_speed.get() {
+                        switch.set_active(st.enabled);
+                        lag_cfg_box.set_visible(st.enabled);
+                        if full {
+                            down.set_value(st.download_mbit as f64);
+                            up.set_value(st.upload_mbit as f64);
+                        }
+                        let st_cls = if !st.tools_available || st.error.is_some() {
+                            "badge-warn"
+                        } else if st.active {
+                            "badge-ok"
+                        } else {
+                            "badge-neutral"
+                        };
+                        apply_badge(&status, &status_text(&st), st_cls);
+                    }
 
                     g_switch.set_active(st.game_priority);
                     g_launch.set_visible(st.game_priority);
@@ -366,8 +375,16 @@ pub(super) fn build() -> gtk::Box {
 
     let submit = {
         let (switch, down, up, show) = (switch.clone(), down.clone(), up.clone(), show.clone());
+        let (status, needs_speed) = (status.clone(), needs_speed.clone());
         move || {
             let (en, d, u) = (switch.is_active(), down.value() as u32, up.value() as u32);
+            // The daemon refuses to enable shaping without a speed: ask for one.
+            needs_speed.set(en && d == 0 && u == 0);
+            if needs_speed.get() {
+                apply_badge(&status, i18n::t("net_lag_need_speed"), "badge-warn");
+                down.grab_focus();
+                return;
+            }
             let show = show.clone();
             debug_log(&format!(
                 "set requested: enabled={} down={} up={}",

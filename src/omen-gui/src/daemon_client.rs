@@ -474,9 +474,16 @@ pub async fn import_settings_async(bundle: String, include_tuning: bool) -> Resu
 
 /// The daemon's own message for a refused import, not zbus's wrapper text.
 fn settings_error_text(e: zbus::Error) -> String {
-    match e {
-        zbus::Error::MethodError(_, Some(msg), _) => msg,
-        other => other.to_string(),
+    use zbus::DBusError;
+    let msg = match &e {
+        zbus::Error::MethodError(_, msg, _) => msg.as_deref(),
+        // Standard errors (InvalidArgs, Failed, ...) arrive as this since zbus 6.
+        zbus::Error::FDO(err) => err.description(),
+        _ => None,
+    };
+    match msg {
+        Some(msg) if !msg.is_empty() => msg.to_string(),
+        _ => e.to_string(),
     }
 }
 
@@ -1221,6 +1228,18 @@ pub async fn get_battery_limit_state_async() -> Result<String, String> {
 #[cfg(test)]
 mod runtime_safety_tests {
     use super::*;
+
+    #[test]
+    fn settings_error_text_shows_only_the_daemon_message() {
+        // zbus 6 reports replies named after an `fdo::Error` as `Error::FDO`.
+        let err = zbus::Error::FDO(Box::new(zbus::fdo::Error::InvalidArgs(
+            "set a download and/or upload bandwidth".to_string(),
+        )));
+        assert_eq!(
+            settings_error_text(err),
+            "set a download and/or upload bandwidth"
+        );
+    }
 
     #[test]
     fn block_with_timeout_is_panic_free_from_plain_entered_and_worker_threads() {
